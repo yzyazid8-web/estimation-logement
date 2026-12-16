@@ -1,0 +1,3 @@
+# notebooks : sorties retirées au commit par nbstripout (`uv run nbstripout --install`)
+*.ipynb filter=nbstripout
+*.ipynb diff=ipynb

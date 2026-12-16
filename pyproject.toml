@@ -43,9 +43,17 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",
+    "nbstripout>=0.8",
     "poethepoet>=0.49.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+]
+# exploration (notebooks Jupyter), non installée dans la CI
+eda = [
+    "jupyterlab>=4.4",
+    "matplotlib>=3.10",
+    "pandas>=2.3",
+    "pyarrow>=21.0",
 ]
 
 # mêmes commandes en local et dans la CI : `uv run poe check`
@@ -56,3 +64,5 @@ format-check = "ruff format --check ."
 typecheck = "mypy src"
 test = "pytest"
 check = ["lint", "format-check", "typecheck", "test"]
+telecharger = "python -m estimation_logement.donnees.telechargement"
+nettoyer = "python -m estimation_logement.donnees.rapport"

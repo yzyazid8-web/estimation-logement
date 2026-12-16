@@ -12,6 +12,7 @@ authors = [
 requires-python = ">=3.11"
 dependencies = [
     "duckdb>=1.4",
+    "numpy>=2.4.6",
 ]
 
 [build-system]
@@ -66,3 +67,4 @@ test = "pytest"
 check = ["lint", "format-check", "typecheck", "test"]
 telecharger = "python -m estimation_logement.donnees.telechargement"
 nettoyer = "python -m estimation_logement.donnees.rapport"
+preparer = "python -m estimation_logement.preparation"

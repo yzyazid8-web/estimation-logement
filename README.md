@@ -9,19 +9,6 @@ rise in interest rates, and evaluated on 2023, 2024 and 2025.
 
 > **Status: work in progress.** This README describes only what exists today.
 
-## Roadmap
-
-| Step | Content | Status |
-|---|---|---|
-| 0 | Foundation: tooling, CI, data privacy test | ✅ |
-| 1 | DVF download, SQL cleaning (DuckDB), quality checks, exploratory analysis | ✅ |
-| 2 | Features, time-based split, market baseline | ⏳ |
-| 3 | Linear model and tuned gradient boosting (XGBoost, LightGBM, CatBoost) | ⏳ |
-| 4 | TabICLv2, a 2026 tabular foundation model | ⏳ |
-| 5 | Model selection on validation, then the locked test set | ⏳ |
-| 6 | Conformal price ranges, and their coverage over time | ⏳ |
-| 7 | Explanations, errors by segment | ⏳ |
-
 ## Data at a glance
 
 **4.31 million sales of a single home** (2021-2025, 97 départements), out of 7.3 million recorded
@@ -37,6 +24,17 @@ and 5 % for flats elsewhere, which recovered in 2025.
 Two notebooks document the data work, in order:
 [discovering the raw files](notebooks/01_decouverte_donnees.ipynb), which justifies each cleaning
 rule, then [exploring the cleaned sales](notebooks/02_exploration_ventes.ipynb).
+
+## Time-based split and market baseline
+
+Models learn from April 2021 to June 2022, are tuned on the second half of 2022, and are tested
+once, at the end, on 2023 to 2025. The test set is locked in the code: opening it requires an
+explicit reason, and every opening is logged.
+
+The baseline is what an agent would do without Machine Learning: the median price per m² of the
+same type of home sold in the same town over the previous 12 months, times the surface. On
+validation, its median error is **19.9 %**, and half of its estimates fall within 20 % of the actual
+price. Every model has to beat it. Details in the [dataset report](reports/jeu_de_donnees.md).
 
 ## Data and privacy
 
@@ -58,6 +56,7 @@ uv run poe check              # lint, format, type check, tests
 
 uv run poe telecharger        # DVF 2021-2025, about 540 MB, into data/
 uv run poe nettoyer           # data/ventes.parquet and the data quality report
+uv run poe preparer           # data/jeu.parquet, the time-based split and the baseline
 uv sync --group eda           # Jupyter, to run the notebooks
 ```
 

@@ -1,0 +1,137 @@
+"""Préparation du jeu, sur de fausses ventes inventées."""
+
+from datetime import date, timedelta
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from estimation_logement import preparation
+from estimation_logement.preparation import charger, construire, noter_ouverture_test
+
+COLONNES = (
+    "id_mutation varchar, date_mutation date, annee integer, prix double, type_local varchar, "
+    "surface integer, pieces integer, surface_terrain integer, nb_dependances integer, "
+    "nombre_lots integer, code_commune varchar, code_departement varchar, latitude double, "
+    "longitude double"
+)
+
+
+def vente(
+    ident, jour, prix_m2, commune="01001", departement="01", type_local="appartement", terrain=0
+):
+    """Une fausse vente de 50 m² au prix au m² donné."""
+    return (
+        ident, jour, jour.year, prix_m2 * 50, type_local, 50, 2, terrain, 0, 1,
+        commune, departement, 45.0, 5.0,
+    )  # fmt: skip
+
+
+def jeu(ventes: list[tuple]) -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect()
+    con.execute(f"create table ventes ({COLONNES})")
+    con.executemany(f"insert into ventes values ({', '.join(['?'] * 14)})", ventes)
+    construire(con)
+    return con
+
+
+def ligne(con: duckdb.DuckDBPyConnection, jour: date, commune_prix: float) -> tuple:
+    return con.execute(
+        "select prix_m2_local, source_local, periode from jeu where date_mutation = ? and prix = ?",
+        [jour, commune_prix * 50],
+    ).fetchone()
+
+
+# douze ventes à 2 000 €/m² dans la commune, au premier semestre 2021 (historique et apprentissage)
+HISTOIRE = [vente(f"h{i}", date(2021, 1, 10) + timedelta(days=15 * i), 2000) for i in range(12)]
+
+
+def test_prix_local_sans_vente_du_meme_jour_ni_posterieure() -> None:
+    jour = date(2021, 9, 1)
+    # 13 ventes du même jour et 13 postérieures, à 3 000 €/m² : assez pour déplacer la médiane des
+    # 12 ventes passées à 2 000 €/m² si l'une ou l'autre série était comptée à tort
+    meme_jour = [vente(f"j{i}", jour, 3000) for i in range(13)]
+    apres = [vente(f"p{i}", jour + timedelta(days=1 + i), 3000) for i in range(13)]
+    con = jeu(HISTOIRE + [vente("cible", jour, 2100)] + meme_jour + apres)
+    assert ligne(con, jour, 2100) == (2000, "commune", "apprentissage")
+
+
+def test_fenetre_de_douze_mois() -> None:
+    # 13 mois après la dernière vente de l'historique : plus aucune vente dans la fenêtre
+    jour = date(2021, 6, 15) + timedelta(days=396)
+    con = jeu(HISTOIRE + [vente("tard", jour, 2100)])
+    assert ligne(con, jour, 2100)[:2] == (None, None)
+
+
+def test_departement_quand_la_commune_a_trop_peu_de_ventes() -> None:
+    jour = date(2021, 9, 1)
+    con = jeu(HISTOIRE + [vente("ailleurs", jour, 2100, commune="01999")])
+    assert ligne(con, jour, 2100)[:2] == (2000, "departement")
+
+
+def test_bornes_des_periodes_et_historique_exclu() -> None:
+    jours = {
+        date(2021, 3, 31): None,  # historique : absent du jeu
+        date(2021, 4, 1): "apprentissage",
+        date(2022, 6, 30): "apprentissage",
+        date(2022, 7, 1): "validation",
+        date(2022, 12, 31): "validation",
+        date(2023, 1, 1): "test",
+    }
+    con = jeu([vente(str(j), j, 2000) for j in jours] + HISTOIRE)
+    for jour, attendu in jours.items():
+        trouve = con.execute("select periode from jeu where date_mutation = ?", [jour]).fetchone()
+        assert (trouve[0] if trouve else None) == attendu, jour
+
+
+def test_maisons_de_plus_d_un_hectare_hors_perimetre() -> None:
+    jour = date(2021, 9, 1)
+    maisons = [vente(f"m{i}", jour, 2000, type_local="maison") for i in range(3)]
+    con = jeu(
+        maisons
+        + [
+            vente("ferme", jour, 1990, type_local="maison", terrain=20_000),
+            vente("jardin", jour, 1995, type_local="maison", terrain=800),
+        ]
+    )
+    prix = {p for (p,) in con.execute("select prix / 50 from jeu").fetchall()}
+    assert 1995 in prix and 1990 not in prix
+
+
+def test_seuils_calcules_sur_l_apprentissage_seulement() -> None:
+    apprentissage = [vente(f"a{i}", date(2021, 9, 1), 2000) for i in range(5)]
+    test = [
+        vente("t_normal", date(2023, 3, 1), 9000),  # 4,5 fois la médiane d'apprentissage : gardée
+        vente("t_aberrant", date(2023, 3, 1), 11000),  # 5,5 fois : retirée
+    ]
+    # ces ventes très chères du test ne doivent pas déplacer la médiane de référence
+    test += [vente(f"t{i}", date(2023, 4, 1), 9500) for i in range(20)]
+    con = jeu(apprentissage + test)
+    prix_m2 = {
+        p for (p,) in con.execute("select prix / 50 from jeu where periode = 'test'").fetchall()
+    }
+    assert 9000 in prix_m2 and 11000 not in prix_m2
+
+
+def test_test_verrouille() -> None:
+    with pytest.raises(PermissionError):
+        charger("test")
+    with pytest.raises(PermissionError):
+        charger("test", ouvrir_test=True)  # un motif est obligatoire
+
+
+def test_journal_des_ouvertures(tmp_path: Path) -> None:
+    journal = tmp_path / "journal_test.md"
+    noter_ouverture_test("évaluation finale du modèle retenu", journal)
+    noter_ouverture_test("intervalles conformes", journal)
+    contenu = journal.read_text(encoding="utf-8")
+    assert contenu.count("\n- ") == 2 and "évaluation finale" in contenu
+
+
+def test_constantes_coherentes() -> None:
+    assert (
+        preparation.DEBUT_HISTORIQUE
+        < preparation.DEBUT_APPRENTISSAGE
+        < preparation.DEBUT_VALIDATION
+        < preparation.DEBUT_TEST
+    )

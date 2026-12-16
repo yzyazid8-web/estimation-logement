@@ -1,0 +1,45 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Environnement virtuel ---
+.venv/
+
+# --- Secrets ---
+.env
+
+# --- Données DVF : jamais versionnées (conditions de la DGFiP), retéléchargées par script ---
+/data/
+*.csv
+*.csv.gz
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# --- Modèles entraînés : TabICLv2 garde ses exemples (des ventes réelles) ---
+/models/
+*.joblib
+*.pkl
+*.pt
+*.safetensors
+
+# --- Expériences ---
+mlruns/
+mlartifacts/
+mlflow.db
+
+# --- Caches outils ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+__marimo__/
+
+# --- OS / IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

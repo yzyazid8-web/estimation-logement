@@ -1,4 +1,4 @@
-"""Référence métier : prix local récent au m² multiplié par la surface."""
+"""Référence métier : prix local récent au m2 multiplié par la surface."""
 
 from collections import defaultdict
 
@@ -75,7 +75,7 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Prix local récent",
         "",
-        "Prix médian au m2 des ventes de la même commune et du même type de bien, sur les 12 mois "
+        "Prix médian au m2 des ventes de la meme commune et du meme type de bien, sur les 12 mois "
         "précédant la vente (ventes strictement antérieures), ou du département quand la commune en "
         "compte moins de 10.",
         "",
@@ -88,7 +88,7 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Référence métier sur la validation",
         "",
-        "Prix estimé = prix local récent au m² × surface. MdAPE : erreur médiane en % ; PE10 et "
+        "Prix estimé = prix local récent au m2 × surface. MdAPE : erreur médiane en % ; PE10 et "
         "PE20 : part des estimations à moins de 10 % et 20 % du prix ; biais : erreur relative "
         "médiane (positive quand on surestime).",
         "",

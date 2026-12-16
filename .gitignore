@@ -19,7 +19,7 @@ dist/
 *.duckdb
 *.duckdb.wal
 
-# --- Modèles entraînés : TabICLv2 garde ses exemples (des ventes réelles) ---
+# --- Modèles entrainés : TabICLv2 garde ses exemples (des ventes réelles) ---
 /models/
 *.joblib
 *.pkl

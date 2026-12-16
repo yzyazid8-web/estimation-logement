@@ -66,7 +66,7 @@ LIGNES = [
     ligne("F", "2", "5", "1"),
     # coordonnées absentes : retiré
     ligne("G", "2", "40", "2", longitude="", latitude=""),
-    # terrain nu, sans bâtiment : retiré à l'étape « exactement un logement », pas avant
+    # terrain nu, sans batiment : retiré à l'étape "exactement un logement", pas avant
     ligne("I", "", code_nature_culture="T", surface_terrain="800"),
     # Corse, vendue en 2022 : codes conservés en texte
     ligne(
@@ -145,7 +145,7 @@ def test_chaque_vente_retiree_a_la_bonne_etape(resultat) -> None:
         "sans local professionnel": 7,  # sans E ; le terrain nu I n'a aucun local et reste
         "exactement un logement": 5,  # sans C (deux appartements) ni I (terrain nu)
         "prix strictement positif": 5,
-        "surface d'au moins 9 m²": 4,  # sans F
+        "surface d'au moins 9 m2": 4,  # sans F
         "au moins une pièce": 4,
         "coordonnées présentes": 3,  # sans G
     }

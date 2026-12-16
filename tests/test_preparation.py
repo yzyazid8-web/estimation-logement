@@ -20,7 +20,7 @@ COLONNES = (
 def vente(
     ident, jour, prix_m2, commune="01001", departement="01", type_local="appartement", terrain=0
 ):
-    """Une fausse vente de 50 m² au prix au m² donné."""
+    """Une fausse vente de 50 m2 au prix au m2 donné."""
     return (
         ident, jour, jour.year, prix_m2 * 50, type_local, 50, 2, terrain, 0, 1,
         commune, departement, 45.0, 5.0,
@@ -42,14 +42,14 @@ def ligne(con: duckdb.DuckDBPyConnection, jour: date, commune_prix: float) -> tu
     ).fetchone()
 
 
-# douze ventes à 2 000 €/m² dans la commune, au premier semestre 2021 (historique et apprentissage)
+# douze ventes à 2 000 €/m2 dans la commune, au premier semestre 2021 (historique et apprentissage)
 HISTOIRE = [vente(f"h{i}", date(2021, 1, 10) + timedelta(days=15 * i), 2000) for i in range(12)]
 
 
 def test_prix_local_sans_vente_du_meme_jour_ni_posterieure() -> None:
     jour = date(2021, 9, 1)
-    # 13 ventes du même jour et 13 postérieures, à 3 000 €/m² : assez pour déplacer la médiane des
-    # 12 ventes passées à 2 000 €/m² si l'une ou l'autre série était comptée à tort
+    # 13 ventes du meme jour et 13 postérieures, à 3 000 €/m2 : assez pour déplacer la médiane des
+    # 12 ventes passées à 2 000 €/m2 si l'une ou l'autre série était comptée à tort
     meme_jour = [vente(f"j{i}", jour, 3000) for i in range(13)]
     apres = [vente(f"p{i}", jour + timedelta(days=1 + i), 3000) for i in range(13)]
     con = jeu(HISTOIRE + [vente("cible", jour, 2100)] + meme_jour + apres)
@@ -57,7 +57,7 @@ def test_prix_local_sans_vente_du_meme_jour_ni_posterieure() -> None:
 
 
 def test_fenetre_de_douze_mois() -> None:
-    # 13 mois après la dernière vente de l'historique : plus aucune vente dans la fenêtre
+    # 13 mois après la dernière vente de l'historique : plus aucune vente dans la fenetre
     jour = date(2021, 6, 15) + timedelta(days=396)
     con = jeu(HISTOIRE + [vente("tard", jour, 2100)])
     assert ligne(con, jour, 2100)[:2] == (None, None)

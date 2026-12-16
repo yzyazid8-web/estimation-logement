@@ -119,7 +119,7 @@ ETAPES: list[tuple[str, str]] = [
     ("sans local professionnel", "not m.local_professionnel"),
     ("exactement un logement", "m.nb_logements = 1"),
     ("prix strictement positif", "m.prix > 0"),
-    (f"surface d'au moins {SURFACE_MIN_M2} m²", f"l.surface >= {SURFACE_MIN_M2}"),
+    (f"surface d'au moins {SURFACE_MIN_M2} m2", f"l.surface >= {SURFACE_MIN_M2}"),
     ("au moins une pièce", "l.pieces >= 1"),
     ("coordonnées présentes", "l.latitude is not null and l.longitude is not null"),
 ]

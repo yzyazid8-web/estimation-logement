@@ -131,7 +131,7 @@ def noter_ouverture_test(motif: str, journal: Path = JOURNAL_TEST) -> None:
     journal.parent.mkdir(parents=True, exist_ok=True)
     if not journal.exists():
         journal.write_text(
-            "# Journal des ouvertures du test\n\nLe test n'est ouvert qu'une fois les choix arrêtés "
+            "# Journal des ouvertures du test\n\nLe test n'est ouvert qu'une fois les choix arretés "
             "sur la validation. Chaque ouverture est notée ici.\n\n",
             encoding="utf-8",
         )

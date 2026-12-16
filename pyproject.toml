@@ -57,7 +57,7 @@ eda = [
     "pyarrow>=21.0",
 ]
 
-# mêmes commandes en local et dans la CI : `uv run poe check`
+# memes commandes en local et dans la CI : `uv run poe check`
 [tool.poe.tasks]
 lint = "ruff check ."
 format = "ruff format ."

@@ -5,6 +5,7 @@ restent sur la machine qui les télécharge. TabICLv2 garde ses exemples d'entra
 modèle entraîné contient lui aussi des ventes.
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -70,6 +71,50 @@ def test_detection_des_fichiers_interdits() -> None:
         "models/tabicl.pkl",
         "notes/extrait.csv",
     ]
+
+
+def cellules_avec_sorties(notebook: dict) -> list[int]:
+    """Indices des cellules de code qui gardent des sorties ou un compteur d'exécution."""
+    return [
+        i
+        for i, cellule in enumerate(notebook.get("cells", []))
+        if cellule.get("cell_type") == "code"
+        and (cellule.get("outputs") or cellule.get("execution_count") is not None)
+    ]
+
+
+def test_notebooks_versionnes_sans_sorties() -> None:
+    """Un notebook Jupyter enregistre ses sorties : un `df.head()` y écrirait des ventes réelles.
+
+    On lit la version enregistrée dans Git (l'index), celle qui sera publiée : la copie locale
+    peut garder ses sorties, nbstripout les retire au moment du commit.
+    """
+    notebooks = [f for f in fichiers_suivis() if f.endswith(".ipynb")]
+    fautifs = {}
+    for chemin in notebooks:
+        contenu = subprocess.run(
+            ["git", "show", f":{chemin}"],
+            cwd=RACINE,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
+        if cellules := cellules_avec_sorties(json.loads(contenu)):
+            fautifs[chemin] = cellules
+    assert fautifs == {}, f"notebooks enregistrés avec des sorties : {fautifs}"
+
+
+def test_detection_des_sorties_de_notebook() -> None:
+    notebook = {
+        "cells": [
+            {"cell_type": "markdown", "source": ["# titre"]},
+            {"cell_type": "code", "outputs": [], "execution_count": None},
+            {"cell_type": "code", "outputs": [{"text": "vente"}], "execution_count": 3},
+            {"cell_type": "code", "outputs": [], "execution_count": 4},
+        ]
+    }
+    assert cellules_avec_sorties(notebook) == [2, 3]
 
 
 def test_gitignore_exclut_donnees_et_modeles() -> None:

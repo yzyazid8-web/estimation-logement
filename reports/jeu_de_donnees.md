@@ -2,24 +2,24 @@
 
 ## Ventes par période
 
-Apprentissage : avril 2021 à juin 2022. Validation : second semestre 2022. Test verrouillé : 2023 à 2025. Janvier à mars 2021 servent seulement d'historique au prix local récent.
+Apprentissage : octobre 2021 à juin 2022, dont avril à juin 2022 pour le réglage des hyperparamètres. Validation : second semestre 2022, pour choisir le modèle. Test verrouillé : 2023 à 2025. Janvier à septembre 2021 servent seulement d'historique au prix local récent.
 
 | Étape | historique | apprentissage | validation | test |
 |---|---:|---:|---:|---:|
-| ventes nettoyées | 213 626 | 1 291 615 | 500 532 | 2 302 075 |
-| maisons de 1 ha de terrain au plus | 209 691 | 1 269 586 | 492 077 | 2 264 187 |
-| prix au m2 à moins de 5 fois la médiane | 205 395 | 1 248 578 | 484 505 | 2 224 990 |
-| sans l'historique de début 2021 | 0 | 1 248 578 | 484 505 | 2 224 990 |
+| ventes nettoyées | 772 339 | 732 902 | 500 532 | 2 302 075 |
+| maisons de 1 ha de terrain au plus | 759 025 | 720 252 | 492 077 | 2 264 187 |
+| prix au m2 à moins de 5 fois la médiane | 745 768 | 707 672 | 484 399 | 2 224 467 |
+| sans l'historique de début 2021 | 0 | 707 672 | 484 399 | 2 224 467 |
 
 ## Prix local récent
 
-Prix médian au m2 des ventes de la meme commune et du meme type de bien, sur les 12 mois précédant la vente (ventes strictement antérieures), ou du département quand la commune en compte moins de 10.
+Prix médian au m2 des ventes de la meme commune et du meme type de bien, conclues de 18 à 6 mois avant la vente : DVF est publié avec plusieurs mois de retard, une estimation ne connait donc pas les ventes les plus récentes. Médiane du département quand la commune en compte moins de 10.
 
 | Période | Ventes | Commune | Département | Aucun |
 |---|---:|---:|---:|---:|
-| apprentissage | 1 248 578 | 85,5 % | 14,5 % | 0,0 % |
-| validation | 484 505 | 89,7 % | 10,3 % | 0,0 % |
-| test | 2 224 990 | 87,2 % | 12,8 % | 0,0 % |
+| apprentissage | 707 672 | 82,7 % | 17,3 % | 0,0 % |
+| validation | 484 399 | 90,1 % | 9,9 % | 0,0 % |
+| test | 2 224 467 | 87,5 % | 12,5 % | 0,0 % |
 
 ## Référence métier sur la validation
 
@@ -27,10 +27,10 @@ Prix estimé = prix local récent au m2 × surface. MdAPE : erreur médiane en %
 
 | Groupe | Ventes | MdAPE | PE10 | PE20 | Biais |
 |---|---:|---:|---:|---:|---:|
-| ensemble | 484 505 | 19,9 % | 26,8 % | 50,2 % | -2,4 % |
-| appartement | 212 630 | 17,8 % | 29,8 % | 55,0 % | -2,4 % |
-| appartement, Ile-de-France | 54 129 | 13,7 % | 38,0 % | 65,9 % | -0,3 % |
-| appartement, hors Ile-de-France | 158 501 | 19,4 % | 27,0 % | 51,2 % | -3,4 % |
-| maison | 271 875 | 21,8 % | 24,5 % | 46,5 % | -2,4 % |
-| maison, Ile-de-France | 25 234 | 16,3 % | 32,9 % | 58,6 % | -1,6 % |
-| maison, hors Ile-de-France | 246 641 | 22,5 % | 23,6 % | 45,3 % | -2,5 % |
+| ensemble | 484 399 | 20,6 % | 25,5 % | 48,7 % | -5,8 % |
+| appartement | 212 615 | 18,4 % | 28,8 % | 53,6 % | -5,0 % |
+| appartement, Ile-de-France | 54 125 | 13,9 % | 37,8 % | 65,6 % | -1,0 % |
+| appartement, hors Ile-de-France | 158 490 | 20,2 % | 25,7 % | 49,5 % | -7,0 % |
+| maison | 271 784 | 22,6 % | 23,0 % | 44,8 % | -6,6 % |
+| maison, Ile-de-France | 25 236 | 16,6 % | 32,1 % | 58,1 % | -4,6 % |
+| maison, hors Ile-de-France | 246 548 | 23,3 % | 22,1 % | 43,5 % | -6,9 % |

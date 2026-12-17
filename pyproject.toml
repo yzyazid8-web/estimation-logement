@@ -11,8 +11,17 @@ authors = [
 # 3.11 : version Python des notebooks Kaggle, où TabICLv2 pourra tourner sur GPU
 requires-python = ">=3.11"
 dependencies = [
+    "catboost>=1.2.10",
     "duckdb>=1.4",
+    "joblib>=1.6.0",
+    "lightgbm>=4.7.0",
+    "mlflow>=3.18.2",
     "numpy>=2.4.6",
+    "optuna>=5.1.0",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "scikit-learn>=1.9.1",
+    "xgboost>=3.2.0",
 ]
 
 [build-system]
@@ -45,6 +54,7 @@ testpaths = ["tests"]
 dev = [
     "mypy>=2.4.1",
     "nbstripout>=0.8",
+    "pandas-stubs>=3.1.2.261202",
     "poethepoet>=0.49.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
@@ -68,3 +78,4 @@ check = ["lint", "format-check", "typecheck", "test"]
 telecharger = "python -m estimation_logement.donnees.telechargement"
 nettoyer = "python -m estimation_logement.donnees.rapport"
 preparer = "python -m estimation_logement.preparation"
+comparer = "python -m estimation_logement.comparaison"

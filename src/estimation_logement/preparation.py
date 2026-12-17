@@ -10,15 +10,16 @@ from estimation_logement import DOSSIER_DONNEES, RACINE
 
 # périodes, bornes de début incluses
 DEBUT_HISTORIQUE = date(2021, 1, 1)  # sert seulement d'historique au prix local récent
-DEBUT_APPRENTISSAGE = date(2021, 4, 1)
+DEBUT_APPRENTISSAGE = date(2021, 10, 1)
+DEBUT_REGLAGE = date(2022, 4, 1)  # fin de l'apprentissage : réglage des hyperparamètres
 DEBUT_VALIDATION = date(2022, 7, 1)
 DEBUT_TEST = date(2023, 1, 1)
 
 # périmètre et ventes de marché
-TERRAIN_MAX_MAISON_M2 = 10_000  # au-delà : exploitations agricoles, hors périmètre ' logement '
+TERRAIN_MAX_MAISON_M2 = 10_000  # au-delà : exploitations agricoles, hors périmètre "logement"
 ECART_MAX_MEDIANE = 5  # prix au m2 gardé entre médiane / 5 et médiane x 5 (département, type)
 
-# prix local récent
+DELAI_PUBLICATION_JOURS = 183
 FENETRE_JOURS = 365
 MIN_VENTES_LOCALES = 10
 
@@ -67,10 +68,11 @@ def construire(
         con, f"prix au m2 à moins de {ECART_MAX_MEDIANE} fois la médiane", "etape_marche"
     )
 
-    # prix local récent : ventes strictement antérieures, sur les 12 mois précédents
+    # prix local récent : ventes publiées au moment de la vente, sur 12 mois
+    debut = DELAI_PUBLICATION_JOURS + FENETRE_JOURS
     fenetre = (
-        f"order by date_mutation range between interval {FENETRE_JOURS} days preceding "
-        f"and interval 1 day preceding"
+        f"order by date_mutation range between interval {debut} days preceding "
+        f"and interval {DELAI_PUBLICATION_JOURS} days preceding"
     )
     con.execute(
         f"""
@@ -99,7 +101,7 @@ def construire(
         where periode <> 'historique'
         """
     )
-    comptes += compter(con, "sans l'historique de début 2021", "jeu")
+    comptes += compter(con, "sans l'historique (janvier à septembre 2021)", "jeu")
     return comptes
 
 

@@ -42,37 +42,39 @@ def ligne(con: duckdb.DuckDBPyConnection, jour: date, commune_prix: float) -> tu
     ).fetchone()
 
 
-# douze ventes à 2 000 €/m2 dans la commune, au premier semestre 2021 (historique et apprentissage)
+# douze ventes à 2 000 €/m2 dans la commune, de janvier à juin 2021 (historique)
 HISTOIRE = [vente(f"h{i}", date(2021, 1, 10) + timedelta(days=15 * i), 2000) for i in range(12)]
+CIBLE = date(2022, 1, 15)  # sa fenetre : du 16/07/2020 au 16/07/2021, ventes publiées seulement
 
 
-def test_prix_local_sans_vente_du_meme_jour_ni_posterieure() -> None:
-    jour = date(2021, 9, 1)
-    # 13 ventes du meme jour et 13 postérieures, à 3 000 €/m2 : assez pour déplacer la médiane des
-    # 12 ventes passées à 2 000 €/m2 si l'une ou l'autre série était comptée à tort
-    meme_jour = [vente(f"j{i}", jour, 3000) for i in range(13)]
-    apres = [vente(f"p{i}", jour + timedelta(days=1 + i), 3000) for i in range(13)]
-    con = jeu(HISTOIRE + [vente("cible", jour, 2100)] + meme_jour + apres)
-    assert ligne(con, jour, 2100) == (2000, "commune", "apprentissage")
+def test_prix_local_publie_avec_six_mois_de_retard() -> None:
+    # 13 ventes à 3 000 €/m2 dans chacune des trois zones interdites : les 6 derniers mois (pas encore
+    # publiées), le jour meme, et après. Chaque série suffit à déplacer la médiane des 12 ventes
+    # publiées à 2 000 €/m2 si elle était comptée à tort.
+    recentes = [vente(f"r{i}", date(2021, 9, 1) + timedelta(days=i), 3000) for i in range(13)]
+    meme_jour = [vente(f"j{i}", CIBLE, 3000) for i in range(13)]
+    apres = [vente(f"p{i}", CIBLE + timedelta(days=1 + i), 3000) for i in range(13)]
+    con = jeu(HISTOIRE + [vente("cible", CIBLE, 2100)] + recentes + meme_jour + apres)
+    assert ligne(con, CIBLE, 2100) == (2000, "commune", "apprentissage")
 
 
-def test_fenetre_de_douze_mois() -> None:
-    # 13 mois après la dernière vente de l'historique : plus aucune vente dans la fenetre
-    jour = date(2021, 6, 15) + timedelta(days=396)
-    con = jeu(HISTOIRE + [vente("tard", jour, 2100)])
+def test_fenetre_limitee_a_dix_huit_mois() -> None:
+    # plus de 18 mois après la dernière vente de l'historique : plus aucune vente dans la fenetre
+    jour = date(2021, 6, 24) + timedelta(days=549)
+    reference = vente("ref", CIBLE, 2000, commune="01999")  # fixe la médiane d'apprentissage
+    con = jeu(HISTOIRE + [reference, vente("tard", jour, 2100)])
     assert ligne(con, jour, 2100)[:2] == (None, None)
 
 
 def test_departement_quand_la_commune_a_trop_peu_de_ventes() -> None:
-    jour = date(2021, 9, 1)
-    con = jeu(HISTOIRE + [vente("ailleurs", jour, 2100, commune="01999")])
-    assert ligne(con, jour, 2100)[:2] == (2000, "departement")
+    con = jeu(HISTOIRE + [vente("ailleurs", CIBLE, 2100, commune="01999")])
+    assert ligne(con, CIBLE, 2100)[:2] == (2000, "departement")
 
 
 def test_bornes_des_periodes_et_historique_exclu() -> None:
     jours = {
-        date(2021, 3, 31): None,  # historique : absent du jeu
-        date(2021, 4, 1): "apprentissage",
+        date(2021, 9, 30): None,  # historique : absent du jeu
+        date(2021, 10, 1): "apprentissage",
         date(2022, 6, 30): "apprentissage",
         date(2022, 7, 1): "validation",
         date(2022, 12, 31): "validation",
@@ -85,7 +87,7 @@ def test_bornes_des_periodes_et_historique_exclu() -> None:
 
 
 def test_maisons_de_plus_d_un_hectare_hors_perimetre() -> None:
-    jour = date(2021, 9, 1)
+    jour = CIBLE
     maisons = [vente(f"m{i}", jour, 2000, type_local="maison") for i in range(3)]
     con = jeu(
         maisons
@@ -99,7 +101,7 @@ def test_maisons_de_plus_d_un_hectare_hors_perimetre() -> None:
 
 
 def test_seuils_calcules_sur_l_apprentissage_seulement() -> None:
-    apprentissage = [vente(f"a{i}", date(2021, 9, 1), 2000) for i in range(5)]
+    apprentissage = [vente(f"a{i}", CIBLE, 2000) for i in range(5)]
     test = [
         vente("t_normal", date(2023, 3, 1), 9000),  # 4,5 fois la médiane d'apprentissage : gardée
         vente("t_aberrant", date(2023, 3, 1), 11000),  # 5,5 fois : retirée
@@ -132,6 +134,7 @@ def test_constantes_coherentes() -> None:
     assert (
         preparation.DEBUT_HISTORIQUE
         < preparation.DEBUT_APPRENTISSAGE
+        < preparation.DEBUT_REGLAGE
         < preparation.DEBUT_VALIDATION
         < preparation.DEBUT_TEST
     )

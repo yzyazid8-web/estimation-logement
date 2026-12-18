@@ -48,6 +48,8 @@ def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.
             "ventes_parcelle": rng.integers(0, 10, n),
             "m2_section": prix_m2_local * rng.uniform(0.8, 1.2, n),
             "ventes_section": rng.integers(0, 50, n),
+            "m2_voisins": prix_m2_local * rng.uniform(0.8, 1.2, n),
+            "rayon_voisins": rng.uniform(0, 5000, n),
             "niveau_vie_median": rng.uniform(15000, 35000, n),
             "logements": rng.integers(50, 100000, n),
             "part_vacants": rng.uniform(0, 0.2, n),

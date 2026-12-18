@@ -21,6 +21,7 @@ dependencies = [
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",
+    "scipy>=1.17",
     "xgboost>=3.2.0",
 ]
 

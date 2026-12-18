@@ -5,8 +5,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 
 from estimation_logement import DOSSIER_DONNEES, RACINE
+from estimation_logement.voisins import prix_voisins
 
 # périodes, bornes de début incluses
 # l'historique couvre les 18 mois dont a besoin la première vente de l'apprentissage
@@ -26,6 +28,7 @@ FENETRE_MOIS = 12
 MIN_VENTES_LOCALES = 10
 # identifiant de parcelle : commune (5 caractères), préfixe (3), section (2), numéro (4)
 LONGUEUR_SECTION = 10
+VOISINS = 20  # nombre de ventes voisines
 
 JEU = DOSSIER_DONNEES / "jeu.parquet"
 JOURNAL_TEST = RACINE / "reports" / "journal_test.md"
@@ -113,6 +116,19 @@ def construire(
         from etape_marche
         """
     )
+    # ventes les plus proches, sans s'arreter aux limites de la commune ou de la section
+    ventes_marche = con.execute(
+        "select id_mutation, date_mutation, type_local, latitude, longitude, prix_m2 "
+        "from etape_marche"
+    ).df()
+    proches = prix_voisins(
+        ventes_marche,
+        VOISINS,
+        DELAI_PUBLICATION_MOIS,
+        FENETRE_MOIS,
+        pd.Timestamp(DEBUT_APPRENTISSAGE),
+    )
+    con.register("voisins", proches)
     con.execute(
         f"""
         create or replace table jeu as
@@ -127,9 +143,11 @@ def construire(
             n_commune as ventes_locales_commune,
             -- l'identifiant de la parcelle n'entre jamais dans le jeu, seulement ces agrégats
             m2_parcelle, ventes_parcelle, m2_section, ventes_section,
+            m2_voisins, rayon_voisins,
             {", ".join(f"c.{x}" for x in COLONNES_COMMUNES)}
         from etape_local
         left join communes c using (code_commune)
+        left join voisins using (id_mutation)
         where periode <> 'historique'
         """
     )

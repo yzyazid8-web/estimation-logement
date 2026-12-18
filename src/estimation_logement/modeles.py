@@ -25,6 +25,9 @@ NUMERIQUES = [
     "log_ventes_parcelle",
     "ecart_section",
     "log_ventes_section",
+    # ventes voisines : écart au prix local, et rayon dans lequel elles se trouvent
+    "ecart_voisins",
+    "log_rayon_voisins",
     # commune (INSEE, éditions publiées avant la période étudiée)
     "log_niveau_vie_median",
     "log_logements",
@@ -40,6 +43,7 @@ COLONNES_LUES = [
     "surface_terrain", "nb_dependances", "nombre_lots", "code_departement", "latitude",
     "longitude", "prix_m2_local", "source_local", "ventes_locales_commune",
     "m2_parcelle", "ventes_parcelle", "m2_section", "ventes_section",
+    "m2_voisins", "rayon_voisins",
     "niveau_vie_median", "logements", "part_vacants", "part_residences_secondaires",
     "part_maisons", "part_proprietaires", "part_avant_1946",
 ]  # fmt: skip
@@ -89,6 +93,8 @@ def variables(df: pd.DataFrame) -> pd.DataFrame:
             "log_ventes_parcelle": np.log1p(df.ventes_parcelle),
             "ecart_section": np.log(df.m2_section / df.prix_m2_local),
             "log_ventes_section": np.log1p(df.ventes_section),
+            "ecart_voisins": np.log(df.m2_voisins / df.prix_m2_local),
+            "log_rayon_voisins": np.log1p(df.rayon_voisins),
             "log_niveau_vie_median": np.log(df.niveau_vie_median),
             "log_logements": np.log1p(df.logements),
             "part_vacants": df.part_vacants,

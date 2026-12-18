@@ -25,6 +25,27 @@ Séparément, la parcelle apporte de 1,23 à 1,28 pt et la section de 0,89 à 0,
 font mieux que chacune seule dans les quatre cas. Le gain vient surtout des appartements (2,3 à
 2,5 pts), beaucoup moins des maisons (0,2 à 0,3 pt).
 
+## Prix des ventes voisines : gardé, avec 20 voisins
+
+Prix médian au m2 des ventes les plus proches du meme type de bien, en écart au prix local de la
+commune, et rayon qui les contient. Les voisins sont cherchés sans s'arreter aux limites de la commune
+ou de la section. Toutes les ventes d'un mois voient la meme liste : les ventes conclues de 18 à 6 mois
+avant le premier jour du mois.
+
+Trois nombres de voisins comparés : 5, 10 et 20. Règle fixée avant la mesure : la plus faible erreur
+moyenne sur les quatre cas. MdAPE moyen : 15,40 % sans, 15,30 % avec 5 voisins, 15,30 % avec 10,
+15,25 % avec 20. Les prix de l'immeuble et de la section sont présents dans toutes les versions.
+
+| Entrainement | Mesure | Modèle | Avec 20 voisins | Sans | Écart [IC 95 %] |
+|---|---|---|---:|---:|---|
+| juil. à déc. 2022 | janv. à mars 2023 | LightGBM | 15,29 % | 15,47 % | -0,18 pt [-0,23 ; -0,13] |
+| juil. à déc. 2022 | janv. à mars 2023 | XGBoost | 15,27 % | 15,43 % | -0,16 pt [-0,22 ; -0,12] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | LightGBM | 15,24 % | 15,40 % | -0,16 pt [-0,20 ; -0,11] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | XGBoost | 15,21 % | 15,31 % | -0,10 pt [-0,14 ; -0,04] |
+
+Gain modeste, surtout sur les maisons (0,2 à 0,3 pt, contre 0,1 pt au plus pour les appartements).
+20 est le plus grand nombre essayé : un nombre plus élevé n'a pas été mesuré.
+
 ## Variables de la commune (INSEE) : gardées
 
 Sept variables fixes par commune, tirées d'éditions publiées avant la première vente de

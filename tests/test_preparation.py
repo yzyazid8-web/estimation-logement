@@ -200,6 +200,9 @@ def test_prix_de_l_immeuble_et_de_la_section() -> None:
     )
     assert proches(con, 2100) == (2000, 1, 2500, 2)
     assert proches(con, 2200) == (None, 0, None, 0)  # aucune vente passée à proximité
+    # ventes voisines : les trois appartements, et pour la maison la seule maison déjà vendue
+    voisins = con.execute("select prix / 50, m2_voisins from jeu order by 1").fetchall()
+    assert voisins == [(2100, 3000), (2200, 5000)]
 
 
 def test_prix_de_l_immeuble_sans_vente_non_publiee_ni_la_vente_elle_meme() -> None:
@@ -215,6 +218,9 @@ def test_prix_de_l_immeuble_sans_vente_non_publiee_ni_la_vente_elle_meme() -> No
         ]
     )
     assert proches(con, 2100) == (2000, 1, 2000, 1)
+    # ventes voisines : la photo du 1er septembre ne contient que les ventes du 01/03/2021 au 01/03/2022
+    voisins = con.execute("select m2_voisins from jeu where prix = 2100 * 50").fetchone()
+    assert voisins == (2900,)
 
 
 def test_identifiant_de_parcelle_absent_du_jeu() -> None:

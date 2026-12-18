@@ -16,6 +16,7 @@ NUMERIQUES = [
     "log_terrain",
     "nb_dependances",
     "nombre_lots",
+    "ecart_carrez",
     "latitude",
     "longitude",
     "log_prix_m2_local",
@@ -41,6 +42,7 @@ CATEGORIELLES = ["type_local", "code_departement", "source_local"]
 COLONNES_LUES = [
     "date_mutation", "periode", "prix", "log_prix", "type_local", "surface", "pieces",
     "surface_terrain", "nb_dependances", "nombre_lots", "code_departement", "latitude",
+    "surface_carrez",
     "longitude", "prix_m2_local", "source_local", "ventes_locales_commune",
     "m2_parcelle", "ventes_parcelle", "m2_section", "ventes_section",
     "m2_voisins", "rayon_voisins",
@@ -49,6 +51,8 @@ COLONNES_LUES = [
 ]  # fmt: skip
 OPTIONS = ("prix", "ecart")  # cible : le prix, ou l'écart à la référence (prix local x surface)
 GRAINE = 0
+# au-delà d'un rapport de 3 entre les deux surfaces : erreur de saisie, valeur ignorée
+RAPPORT_MAX_CARREZ = 3
 
 
 def charger_apprentissage_et_validation(
@@ -76,6 +80,12 @@ def decouper_reglage(apprentissage: pd.DataFrame) -> tuple[pd.DataFrame, pd.Data
     return apprentissage[~reglage].copy(), apprentissage[reglage].copy()
 
 
+def ecart_carrez(df: pd.DataFrame) -> pd.Series:
+    """Surface Carrez (mesurée) rapportée à la surface fiscale ; vide si absente ou incohérente."""
+    ecart = np.log(df.surface_carrez / df.surface)
+    return ecart.where(ecart.abs() <= np.log(RAPPORT_MAX_CARREZ))
+
+
 def variables(df: pd.DataFrame) -> pd.DataFrame:
     """Variables calculées ligne par ligne : aucune information ne passe d'une vente à l'autre."""
     return pd.DataFrame(
@@ -85,6 +95,7 @@ def variables(df: pd.DataFrame) -> pd.DataFrame:
             "log_terrain": np.log1p(df.surface_terrain),
             "nb_dependances": df.nb_dependances,
             "nombre_lots": df.nombre_lots,
+            "ecart_carrez": ecart_carrez(df),
             "latitude": df.latitude,
             "longitude": df.longitude,
             "log_prix_m2_local": np.log(df.prix_m2_local),

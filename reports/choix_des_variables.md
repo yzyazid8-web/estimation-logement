@@ -46,6 +46,43 @@ moyenne sur les quatre cas. MdAPE moyen : 15,40 % sans, 15,30 % avec 5 voisins, 
 Gain modeste, surtout sur les maisons (0,2 à 0,3 pt, contre 0,1 pt au plus pour les appartements).
 20 est le plus grand nombre essayé : un nombre plus élevé n'a pas été mesuré.
 
+Corrigé après cette mesure : quand plus de 20 ventes d'un immeuble sont à la meme distance, le choix
+entre elles dépendait de l'ordre des lignes et changeait d'une exécution à l'autre (20 % des
+appartements, écart médian d'environ 2 % sur ce prix). Les ventes sont maintenant triées avant le
+calcul. Les écarts du tableau n'ont pas été remesurés.
+
+## Surface Carrez : gardée
+
+Surface privative mesurée et déclarée dans l'acte, en écart à la surface fiscale de DVF. Elle est
+renseignée pour 66 % des appartements et 3 % des maisons de l'apprentissage ; sinon la valeur reste
+manquante. Au-delà d'un rapport de 3 entre les deux surfaces, elle est traitée comme une erreur de
+saisie et ignorée.
+
+| Entrainement | Mesure | Modèle | Avec | Sans | Écart [IC 95 %] |
+|---|---|---|---:|---:|---|
+| juil. à déc. 2022 | janv. à mars 2023 | LightGBM | 15,02 % | 15,22 % | -0,20 pt [-0,24 ; -0,16] |
+| juil. à déc. 2022 | janv. à mars 2023 | XGBoost | 14,96 % | 15,16 % | -0,20 pt [-0,25 ; -0,15] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | LightGBM | 14,97 % | 15,18 % | -0,21 pt [-0,26 ; -0,18] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | XGBoost | 14,91 % | 15,14 % | -0,23 pt [-0,27 ; -0,19] |
+
+Gain sur les appartements (0,3 à 0,4 pt), presque nul sur les maisons. Ces versions contiennent aussi
+les variables de terrain ci-dessous ; sans elles, le gain est du meme ordre (0,20 à 0,25 pt).
+
+## Nombre de parcelles et nature du terrain : écartés
+
+Trois variables testées ensemble : nombre de parcelles vendues, surface de sol (batiment et cour),
+surface de jardin et de terrain d'agrément.
+
+| Entrainement | Mesure | Modèle | Avec | Sans | Écart [IC 95 %] |
+|---|---|---|---:|---:|---|
+| juil. à déc. 2022 | janv. à mars 2023 | LightGBM | 15,02 % | 15,07 % | -0,05 pt [-0,08 ; -0,00] |
+| juil. à déc. 2022 | janv. à mars 2023 | XGBoost | 14,96 % | 15,05 % | -0,10 pt [-0,13 ; -0,04] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | LightGBM | 14,97 % | 15,00 % | -0,03 pt [-0,07 ; +0,01] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | XGBoost | 14,91 % | 14,98 % | -0,07 pt [-0,11 ; -0,03] |
+
+L'erreur baisse dans les quatre cas, surtout sur les maisons (0,2 pt), mais un intervalle contient 0.
+La règle n'est pas remplie : ces variables ne sont pas gardées.
+
 ## Variables de la commune (INSEE) : gardées
 
 Sept variables fixes par commune, tirées d'éditions publiées avant la première vente de

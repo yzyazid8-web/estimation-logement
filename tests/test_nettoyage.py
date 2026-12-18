@@ -52,8 +52,18 @@ LIGNES = [
     ),
     ligne("A", "1", "120", "5", code_nature_culture="P", surface_terrain="1000"),
     # appartement et sa cave : gardé, une dépendance
-    ligne("B", "2", "45", "2", lot1_numero="12", nombre_lots="2"),
-    ligne("B", "3", "", "", lot1_numero="40", nombre_lots="2"),
+    # surface Carrez répartie sur deux lots ; celle de la cave ne doit pas etre ajoutée
+    ligne(
+        "B",
+        "2",
+        "45",
+        "2",
+        lot1_numero="12",
+        nombre_lots="2",
+        lot1_surface_carrez="30.5",
+        lot2_surface_carrez="12.5",
+    ),
+    ligne("B", "3", "", "", lot1_numero="40", nombre_lots="2", lot1_surface_carrez="90"),
     # deux appartements pour un seul prix : retiré
     ligne("C", "2", "30", "1", lot1_numero="1"),
     ligne("C", "2", "50", "2", lot1_numero="2"),
@@ -113,6 +123,11 @@ def test_maison_a_plusieurs_cultures_comptee_une_fois(con) -> None:
     assert maison["type_local"] == "maison"
     assert maison["surface"] == 120
     assert maison["surface_terrain"] == 1500
+
+
+def test_surface_carrez_du_logement_seul(con) -> None:
+    assert ventes(con)["B"]["surface_carrez"] == 43  # 30,5 + 12,5, sans les 90 m2 de la cave
+    assert ventes(con)["A"]["surface_carrez"] is None  # non déclarée : vide, et non zéro
 
 
 def test_cave_comptee_comme_dependance(con) -> None:

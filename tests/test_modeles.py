@@ -38,6 +38,7 @@ def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.
             "surface_terrain": rng.integers(0, 2000, n),
             "nb_dependances": rng.integers(0, 3, n),
             "nombre_lots": rng.integers(0, 4, n),
+            "surface_carrez": np.where(rng.random(n) < 0.5, surface * 0.98, np.nan),
             "code_departement": rng.choice(["01", "2A", "75"], n),
             "latitude": rng.uniform(43, 50, n),
             "longitude": rng.uniform(-1, 7, n),
@@ -85,6 +86,16 @@ def test_variables_calculees_ligne_par_ligne() -> None:
     df = ventes()
     seule = variables(df.iloc[[5]])
     pd.testing.assert_frame_equal(seule, variables(df).iloc[[5]])
+
+
+def test_surface_carrez_incoherente_ou_absente_ignoree() -> None:
+    df = ventes(4)
+    df["surface"] = 50.0
+    # normale, absente, virgule oubliée, trop petite
+    df["surface_carrez"] = [45.0, np.nan, 4500.0, 5.0]
+    ecart = variables(df).ecart_carrez
+    assert ecart.iloc[0] == pytest.approx(np.log(0.9))
+    assert ecart.iloc[1:].isna().all()
 
 
 def test_categories_apprises_sur_l_entrainement() -> None:

@@ -13,7 +13,7 @@ COLONNES = (
     "id_mutation varchar, date_mutation date, annee integer, prix double, type_local varchar, "
     "surface integer, pieces integer, surface_terrain integer, nb_dependances integer, "
     "nombre_lots integer, id_parcelle varchar, code_commune varchar, code_departement varchar, latitude double, "
-    "longitude double"
+    "longitude double, surface_carrez double"
 )
 
 
@@ -30,14 +30,14 @@ def vente(
     """Une fausse vente de 50 m2 au prix au m2 donné."""
     return (
         ident, jour, jour.year, prix_m2 * 50, type_local, 50, 2, terrain, 0, 1, parcelle,
-        commune, departement, 45.0, 5.0,
+        commune, departement, 45.0, 5.0, None,
     )  # fmt: skip
 
 
 def jeu(ventes: list[tuple]) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
     con.execute(f"create table ventes ({COLONNES})")
-    con.executemany(f"insert into ventes values ({', '.join(['?'] * 15)})", ventes)
+    con.executemany(f"insert into ventes values ({', '.join(['?'] * 16)})", ventes)
     construire(con)
     return con
 
@@ -159,7 +159,7 @@ def test_variables_de_la_commune_jointes_sans_dupliquer_les_ventes() -> None:
     con = duckdb.connect()
     con.execute(f"create table ventes ({COLONNES})")
     con.executemany(
-        f"insert into ventes values ({', '.join(['?'] * 15)})",
+        f"insert into ventes values ({', '.join(['?'] * 16)})",
         HISTOIRE + [vente("a", CIBLE, 2000), vente("b", CIBLE, 2100, commune="01999")],
     )
     colonnes = ", ".join(f"{c} double" for c in preparation.COLONNES_COMMUNES)
@@ -221,6 +221,23 @@ def test_prix_de_l_immeuble_sans_vente_non_publiee_ni_la_vente_elle_meme() -> No
     # ventes voisines : la photo du 1er septembre ne contient que les ventes du 01/03/2021 au 01/03/2022
     voisins = con.execute("select m2_voisins from jeu where prix = 2100 * 50").fetchone()
     assert voisins == (2900,)
+
+
+def test_voisins_independants_de_l_ordre_des_lignes() -> None:
+    # 60 ventes dans le meme immeuble, donc à la meme distance : il faut en choisir 20
+    immeuble = [
+        vente(f"v{i:02}", date(2021, 10, 1) + timedelta(days=i), 2000 + 10 * i) for i in range(60)
+    ]
+    cible = vente("cible", CIBLE, 2100)
+    resultats = {
+        jeu(lignes).execute("select m2_voisins from jeu where prix = 2100 * 50").fetchone()
+        for lignes in (
+            [*immeuble, cible],
+            [cible, *reversed(immeuble)],
+            [*immeuble[1::2], cible, *immeuble[::2]],
+        )
+    }
+    assert len(resultats) == 1
 
 
 def test_identifiant_de_parcelle_absent_du_jeu() -> None:

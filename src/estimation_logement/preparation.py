@@ -117,9 +117,11 @@ def construire(
         """
     )
     # ventes les plus proches, sans s'arreter aux limites de la commune ou de la section
+    # ordre fixe : dans un immeuble, plus de VOISINS ventes peuvent etre à la meme distance, et le choix
+    # entre elles dépendrait sinon de l'ordre des lignes, donc de l'exécution
     ventes_marche = con.execute(
         "select id_mutation, date_mutation, type_local, latitude, longitude, prix_m2 "
-        "from etape_marche"
+        "from etape_marche order by date_mutation, id_mutation"
     ).df()
     proches = prix_voisins(
         ventes_marche,
@@ -135,6 +137,7 @@ def construire(
         select
             date_mutation, annee, periode, prix, ln(prix) as log_prix,
             type_local, surface, pieces, surface_terrain, nb_dependances, nombre_lots,
+            surface_carrez,
             code_departement, latitude, longitude,
             case when n_commune >= {MIN_VENTES_LOCALES} then m2_commune
                  when n_departement >= {MIN_VENTES_LOCALES} then m2_departement end as prix_m2_local,

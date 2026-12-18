@@ -9,6 +9,9 @@ import duckdb
 MAISON, APPARTEMENT, DEPENDANCE = 1, 2, 3
 SURFACE_MIN_M2 = 9
 
+# surface Carrez d'un logement : somme de ses lots (5 au plus dans le fichier)
+CARREZ = " + ".join(f"coalesce(lot{i}_surface_carrez, 0)" for i in range(1, 6))
+
 TEXTE, ENTIER, REEL = "VARCHAR", "BIGINT", "DOUBLE"
 SCHEMA: dict[str, str] = {
     "id_mutation": TEXTE,
@@ -90,6 +93,7 @@ with logement as (
         any_value(surface_reelle_bati) as surface,
         any_value(nombre_pieces_principales) as pieces,
         any_value(nombre_lots) as nombre_lots,
+        nullif(max({CARREZ}), 0) as surface_carrez,  -- vide si elle n'est pas déclarée
         any_value(id_parcelle) as id_parcelle,
         any_value(code_commune) as code_commune,
         any_value(code_departement) as code_departement,
@@ -153,6 +157,7 @@ def nettoyer(con: duckdb.DuckDBPyConnection, fichiers: Sequence[Path]) -> list[t
             m.prix,
             case l.code_type_local when {MAISON} then 'maison' else 'appartement' end as type_local,
             l.surface, l.pieces, l.surface_terrain, m.nb_dependances, l.nombre_lots,
+            l.surface_carrez,
             l.id_parcelle, l.code_commune, l.code_departement, l.latitude, l.longitude
         {base}
         where {condition_jusqua(len(ETAPES) - 1)}

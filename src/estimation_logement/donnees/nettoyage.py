@@ -90,6 +90,7 @@ with logement as (
         any_value(surface_reelle_bati) as surface,
         any_value(nombre_pieces_principales) as pieces,
         any_value(nombre_lots) as nombre_lots,
+        any_value(id_parcelle) as id_parcelle,
         any_value(code_commune) as code_commune,
         any_value(code_departement) as code_departement,
         any_value(longitude) as longitude,
@@ -152,7 +153,7 @@ def nettoyer(con: duckdb.DuckDBPyConnection, fichiers: Sequence[Path]) -> list[t
             m.prix,
             case l.code_type_local when {MAISON} then 'maison' else 'appartement' end as type_local,
             l.surface, l.pieces, l.surface_terrain, m.nb_dependances, l.nombre_lots,
-            l.code_commune, l.code_departement, l.latitude, l.longitude
+            l.id_parcelle, l.code_commune, l.code_departement, l.latitude, l.longitude
         {base}
         where {condition_jusqua(len(ETAPES) - 1)}
         """

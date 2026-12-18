@@ -4,6 +4,27 @@ Une variable n'est gardée que si elle réduit l'erreur dans chacun des découpa
 l'apprentissage, avec un intervalle à 95 % qui ne contient pas 0. La validation et le test ne servent
 pas à ce choix.
 
+## Prix de l'immeuble et de la section cadastrale : gardés
+
+Prix médian au m2 des ventes de la meme parcelle (l'immeuble d'un appartement), puis de la meme
+section cadastrale (un quartier), pour le meme type de bien. Chacun est donné en écart au prix local
+de la commune, avec le nombre de ventes sur lequel il repose. Comme le prix local : seulement les
+ventes conclues de 18 à 6 mois avant. L'identifiant de la parcelle n'entre jamais dans le jeu.
+
+Couverture sur l'apprentissage : au moins une vente dans la parcelle pour 70 % des appartements et
+4 % des maisons ; au moins cinq ventes dans la section pour 89 % des appartements et 51 % des maisons.
+
+| Entrainement | Mesure | Modèle | Avec | Sans | Écart [IC 95 %] |
+|---|---|---|---:|---:|---|
+| juil. à déc. 2022 | janv. à mars 2023 | LightGBM | 15,48 % | 16,94 % | -1,47 pt [-1,54 ; -1,40] |
+| juil. à déc. 2022 | janv. à mars 2023 | XGBoost | 15,45 % | 16,91 % | -1,45 pt [-1,52 ; -1,37] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | LightGBM | 15,40 % | 16,98 % | -1,57 pt [-1,64 ; -1,50] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | XGBoost | 15,32 % | 16,84 % | -1,52 pt [-1,58 ; -1,44] |
+
+Séparément, la parcelle apporte de 1,23 à 1,28 pt et la section de 0,89 à 0,95 pt. Les deux ensemble
+font mieux que chacune seule dans les quatre cas. Le gain vient surtout des appartements (2,3 à
+2,5 pts), beaucoup moins des maisons (0,2 à 0,3 pt).
+
 ## Variables de la commune (INSEE) : gardées
 
 Sept variables fixes par commune, tirées d'éditions publiées avant la première vente de

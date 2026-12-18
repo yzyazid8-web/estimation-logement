@@ -24,6 +24,8 @@ ECART_MAX_MEDIANE = 5  # prix au m2 gardé entre médiane / 5 et médiane x 5 (d
 DELAI_PUBLICATION_MOIS = 6  # DVF est publié avec environ 6 mois de retard en moyenne
 FENETRE_MOIS = 12
 MIN_VENTES_LOCALES = 10
+# identifiant de parcelle : commune (5 caractères), préfixe (3), section (2), numéro (4)
+LONGUEUR_SECTION = 10
 
 JEU = DOSSIER_DONNEES / "jeu.parquet"
 JOURNAL_TEST = RACINE / "reports" / "journal_test.md"
@@ -92,6 +94,8 @@ def construire(
         f"and interval {DELAI_PUBLICATION_MOIS} months preceding"
     )
     departement = "partition by code_departement, type_local"
+    parcelle = "partition by id_parcelle, type_local"
+    section = f"partition by left(id_parcelle, {LONGUEUR_SECTION}), type_local"
     con.execute(
         f"""
         create or replace table etape_local as
@@ -99,7 +103,13 @@ def construire(
             median(prix_m2) over (partition by code_commune, type_local {fenetre}) as m2_commune,
             count(*) over (partition by code_commune, type_local {fenetre}) as n_commune,
             median(prix_m2) over ({departement} {fenetre}) as m2_departement,
-            count(*) over ({departement} {fenetre}) as n_departement
+            count(*) over ({departement} {fenetre}) as n_departement,
+            -- plus près que la commune : la parcelle (l'immeuble d'un appartement), puis la section
+            -- cadastrale (un quartier) ; memes ventes publiées, meme fenetre
+            median(prix_m2) over ({parcelle} {fenetre}) as m2_parcelle,
+            count(*) over ({parcelle} {fenetre}) as ventes_parcelle,
+            median(prix_m2) over ({section} {fenetre}) as m2_section,
+            count(*) over ({section} {fenetre}) as ventes_section
         from etape_marche
         """
     )
@@ -115,6 +125,8 @@ def construire(
             case when n_commune >= {MIN_VENTES_LOCALES} then 'commune'
                  when n_departement >= {MIN_VENTES_LOCALES} then 'departement' end as source_local,
             n_commune as ventes_locales_commune,
+            -- l'identifiant de la parcelle n'entre jamais dans le jeu, seulement ces agrégats
+            m2_parcelle, ventes_parcelle, m2_section, ventes_section,
             {", ".join(f"c.{x}" for x in COLONNES_COMMUNES)}
         from etape_local
         left join communes c using (code_commune)

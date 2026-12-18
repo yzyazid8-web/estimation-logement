@@ -12,17 +12,24 @@ from estimation_logement.preparation import charger, construire, noter_ouverture
 COLONNES = (
     "id_mutation varchar, date_mutation date, annee integer, prix double, type_local varchar, "
     "surface integer, pieces integer, surface_terrain integer, nb_dependances integer, "
-    "nombre_lots integer, code_commune varchar, code_departement varchar, latitude double, "
+    "nombre_lots integer, id_parcelle varchar, code_commune varchar, code_departement varchar, latitude double, "
     "longitude double"
 )
 
 
 def vente(
-    ident, jour, prix_m2, commune="01001", departement="01", type_local="appartement", terrain=0
+    ident,
+    jour,
+    prix_m2,
+    commune="01001",
+    departement="01",
+    type_local="appartement",
+    terrain=0,
+    parcelle="01001000AB0001",
 ):
     """Une fausse vente de 50 m2 au prix au m2 donné."""
     return (
-        ident, jour, jour.year, prix_m2 * 50, type_local, 50, 2, terrain, 0, 1,
+        ident, jour, jour.year, prix_m2 * 50, type_local, 50, 2, terrain, 0, 1, parcelle,
         commune, departement, 45.0, 5.0,
     )  # fmt: skip
 
@@ -30,7 +37,7 @@ def vente(
 def jeu(ventes: list[tuple]) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
     con.execute(f"create table ventes ({COLONNES})")
-    con.executemany(f"insert into ventes values ({', '.join(['?'] * 14)})", ventes)
+    con.executemany(f"insert into ventes values ({', '.join(['?'] * 15)})", ventes)
     construire(con)
     return con
 
@@ -152,7 +159,7 @@ def test_variables_de_la_commune_jointes_sans_dupliquer_les_ventes() -> None:
     con = duckdb.connect()
     con.execute(f"create table ventes ({COLONNES})")
     con.executemany(
-        f"insert into ventes values ({', '.join(['?'] * 14)})",
+        f"insert into ventes values ({', '.join(['?'] * 15)})",
         HISTOIRE + [vente("a", CIBLE, 2000), vente("b", CIBLE, 2100, commune="01999")],
     )
     colonnes = ", ".join(f"{c} double" for c in preparation.COLONNES_COMMUNES)
@@ -167,3 +174,51 @@ def test_variables_de_la_commune_jointes_sans_dupliquer_les_ventes() -> None:
 def test_variables_de_la_commune_vides_sans_fichiers_insee() -> None:
     con = jeu(HISTOIRE + [vente("a", CIBLE, 2000)])
     assert con.execute("select niveau_vie_median from jeu").fetchall() == [(None,)]
+
+
+def proches(con: duckdb.DuckDBPyConnection, prix_m2: float) -> tuple:
+    return con.execute(
+        "select m2_parcelle, ventes_parcelle, m2_section, ventes_section from jeu where prix = ?",
+        [prix_m2 * 50],
+    ).fetchone()
+
+
+IMMEUBLE, VOISIN, AUTRE_SECTION = "01001000AB0001", "01001000AB0002", "01001000AC0001"
+
+
+def test_prix_de_l_immeuble_et_de_la_section() -> None:
+    jour = date(2021, 12, 1)
+    con = jeu(
+        [
+            vente("meme_immeuble", jour, 2000, parcelle=IMMEUBLE),
+            vente("meme_section", jour, 3000, parcelle=VOISIN),
+            vente("autre_section", jour, 4000, parcelle=AUTRE_SECTION),
+            vente("maison", jour, 5000, type_local="maison", parcelle=IMMEUBLE),
+            vente("cible", CIBLE, 2100, parcelle=IMMEUBLE),
+            vente("maison_cible", CIBLE, 2200, type_local="maison", parcelle="01001000AD0001"),
+        ]
+    )
+    assert proches(con, 2100) == (2000, 1, 2500, 2)
+    assert proches(con, 2200) == (None, 0, None, 0)  # aucune vente passée à proximité
+
+
+def test_prix_de_l_immeuble_sans_vente_non_publiee_ni_la_vente_elle_meme() -> None:
+    # dans le meme immeuble : la seule vente publiée est à 2 000 €/m2, les autres sont interdites
+    con = jeu(
+        [
+            vente("trop_ancienne", date(2021, 3, 14), 2900),
+            vente("publiee", date(2022, 3, 15), 2000),
+            vente("pas_encore_publiee", date(2022, 3, 16), 3000),
+            vente("meme_jour", CIBLE, 3100),
+            vente("cible", CIBLE, 2100),
+            vente("future", CIBLE + timedelta(days=1), 3200),
+        ]
+    )
+    assert proches(con, 2100) == (2000, 1, 2000, 1)
+
+
+def test_identifiant_de_parcelle_absent_du_jeu() -> None:
+    # le modèle pourrait apprendre par coeur un identifiant : seuls les agrégats sont gardés
+    con = jeu([vente("a", CIBLE, 2000)])
+    colonnes = {c for (c, *_) in con.execute("describe jeu").fetchall()}
+    assert not colonnes & {"id_parcelle", "id_mutation", "code_commune"}

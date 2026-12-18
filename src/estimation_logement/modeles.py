@@ -20,13 +20,12 @@ NUMERIQUES = [
     "longitude",
     "log_prix_m2_local",
     "log_ventes_locales",
-    "tendance_departement",
 ]
 CATEGORIELLES = ["type_local", "code_departement", "source_local"]
 COLONNES_LUES = [
     "date_mutation", "periode", "prix", "log_prix", "type_local", "surface", "pieces",
     "surface_terrain", "nb_dependances", "nombre_lots", "code_departement", "latitude",
-    "longitude", "prix_m2_local", "source_local", "ventes_locales_commune", "tendance_departement",
+    "longitude", "prix_m2_local", "source_local", "ventes_locales_commune",
 ]  # fmt: skip
 OPTIONS = ("prix", "ecart")  # cible : le prix, ou l'écart à la référence (prix local x surface)
 GRAINE = 0
@@ -70,7 +69,6 @@ def variables(df: pd.DataFrame) -> pd.DataFrame:
             "longitude": df.longitude,
             "log_prix_m2_local": np.log(df.prix_m2_local),
             "log_ventes_locales": np.log1p(df.ventes_locales_commune),
-            "tendance_departement": df.tendance_departement,
             "type_local": df.type_local.astype(str),
             "code_departement": df.code_departement.astype(str),
             "source_local": df.source_local.astype(str),

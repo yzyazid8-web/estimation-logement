@@ -76,17 +76,6 @@ def construire(
         f"order by date_mutation range between interval {debut} months preceding "
         f"and interval {DELAI_PUBLICATION_MOIS} months preceding"
     )
-    # tendance du département : 6 mois les plus récents publiés (de 12 à 6 mois avant la vente)
-    # contre les 6 mois d'avant (de 18 à 12 mois avant), sans jour commun aux deux fenetres
-    milieu = DELAI_PUBLICATION_MOIS + FENETRE_MOIS // 2
-    recente = (
-        f"order by date_mutation range between interval {milieu} months preceding "
-        f"and interval {DELAI_PUBLICATION_MOIS} months preceding"
-    )
-    ancienne = (
-        f"order by date_mutation range between interval {debut} months preceding "
-        f"and interval '{milieu} months 1 day' preceding"
-    )
     departement = "partition by code_departement, type_local"
     con.execute(
         f"""
@@ -95,11 +84,7 @@ def construire(
             median(prix_m2) over (partition by code_commune, type_local {fenetre}) as m2_commune,
             count(*) over (partition by code_commune, type_local {fenetre}) as n_commune,
             median(prix_m2) over ({departement} {fenetre}) as m2_departement,
-            count(*) over ({departement} {fenetre}) as n_departement,
-            median(prix_m2) over ({departement} {recente}) as m2_recent,
-            count(*) over ({departement} {recente}) as n_recent,
-            median(prix_m2) over ({departement} {ancienne}) as m2_ancien,
-            count(*) over ({departement} {ancienne}) as n_ancien
+            count(*) over ({departement} {fenetre}) as n_departement
         from etape_marche
         """
     )
@@ -114,9 +99,7 @@ def construire(
                  when n_departement >= {MIN_VENTES_LOCALES} then m2_departement end as prix_m2_local,
             case when n_commune >= {MIN_VENTES_LOCALES} then 'commune'
                  when n_departement >= {MIN_VENTES_LOCALES} then 'departement' end as source_local,
-            n_commune as ventes_locales_commune,
-            case when n_recent >= {MIN_VENTES_LOCALES} and n_ancien >= {MIN_VENTES_LOCALES}
-                 then ln(m2_recent / m2_ancien) end as tendance_departement
+            n_commune as ventes_locales_commune
         from etape_local
         where periode <> 'historique'
         """

@@ -15,8 +15,6 @@ Apprentissage : juillet 2022 à juin 2023, dont avril à juin 2023 pour le régl
 
 Prix médian au m2 des ventes de la meme commune et du meme type de bien, conclues de 18 à 6 mois avant la vente : DVF est publié avec plusieurs mois de retard, une estimation ne connait donc pas les ventes les plus récentes. Médiane du département quand la commune en compte moins de 10.
 
-Tendance du département : évolution du prix médian au m2 (meme département, meme type) entre les ventes de 18 à 12 mois avant la vente et celles de 12 à 6 mois avant. Elle indique au modèle si le marché montait ou baissait, avec les seules ventes déjà publiées.
-
 | Période | Ventes | Commune | Département | Aucun |
 |---|---:|---:|---:|---:|
 | apprentissage | 865 967 | 90,1 % | 9,9 % | 0,0 % |

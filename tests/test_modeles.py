@@ -44,7 +44,6 @@ def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.
             "prix_m2_local": prix_m2_local,
             "source_local": rng.choice(["commune", "departement"], n),
             "ventes_locales_commune": rng.integers(0, 100, n),
-            "tendance_departement": rng.normal(0, 0.03, n),
         }
     )
 

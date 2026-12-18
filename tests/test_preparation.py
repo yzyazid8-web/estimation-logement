@@ -1,6 +1,5 @@
 """Préparation du jeu, sur de fausses ventes inventées."""
 
-import math
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -93,44 +92,6 @@ def test_historique_complet_des_la_premiere_vente_de_l_apprentissage() -> None:
     anciennes = [vente(f"a{i}", preparation.DEBUT_HISTORIQUE, 2000) for i in range(10)]
     con = jeu(anciennes + [vente("premiere", debut, 2100)])
     assert ligne(con, debut, 2100) == (2000, "commune", "apprentissage")
-
-
-def tendance(con: duckdb.DuckDBPyConnection, jour: date, prix_m2: float) -> float | None:
-    trouve = con.execute(
-        "select tendance_departement from jeu where date_mutation = ? and prix = ?",
-        [jour, prix_m2 * 50],
-    ).fetchone()
-    return trouve[0] if trouve else None
-
-
-def test_tendance_du_departement_sur_les_ventes_publiees() -> None:
-    # 12 ventes à 2 000 €/m2 de 18 à 12 mois avant la vente, 12 à 2 200 €/m2 de 12 à 6 mois avant :
-    # le marché a monté de 10 %. Dans d'autres communes du département, pour vérifier le niveau.
-    anciennes = [vente(f"a{i}", date(2021, 4, 1) + timedelta(days=10 * i), 2000, commune=f"01{i:03}")
-                 for i in range(12)]  # fmt: skip
-    recentes = [vente(f"r{i}", date(2021, 10, 1) + timedelta(days=10 * i), 2200, commune=f"01{i:03}")
-                for i in range(12)]  # fmt: skip
-    # 13 ventes à 9 000 €/m2 dans chaque zone interdite : pas encore publiées, le jour meme, après
-    interdites = [vente(f"n{i}", date(2022, 4, 1) + timedelta(days=i), 9000) for i in range(13)]
-    interdites += [vente(f"j{i}", CIBLE, 9000) for i in range(13)]
-    interdites += [vente(f"p{i}", CIBLE + timedelta(days=1 + i), 9000) for i in range(13)]
-    con = jeu(anciennes + recentes + interdites + [vente("cible", CIBLE, 2100)])
-    assert tendance(con, CIBLE, 2100) == pytest.approx(math.log(2200 / 2000))
-
-
-def test_pas_de_jour_commun_aux_deux_fenetres_de_la_tendance() -> None:
-    # une vente pile 12 mois avant appartient à la fenetre récente seulement
-    anciennes = [vente(f"a{i}", date(2021, 4, 1), 2000) for i in range(10)]
-    pile = [vente(f"m{i}", date(2021, 9, 15), 2200) for i in range(10)]
-    con = jeu(anciennes + pile + [vente("cible", CIBLE, 2100)])
-    assert tendance(con, CIBLE, 2100) == pytest.approx(math.log(2200 / 2000))
-
-
-def test_pas_de_tendance_avec_trop_peu_de_ventes() -> None:
-    anciennes = [vente(f"a{i}", date(2021, 4, 1), 2000) for i in range(9)]
-    recentes = [vente(f"r{i}", date(2021, 10, 1), 2200) for i in range(12)]
-    con = jeu(anciennes + recentes + [vente("cible", CIBLE, 2100)])
-    assert tendance(con, CIBLE, 2100) is None
 
 
 def test_maisons_de_plus_d_un_hectare_hors_perimetre() -> None:

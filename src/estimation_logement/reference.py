@@ -81,10 +81,6 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "donc pas les ventes les plus récentes. Médiane du département quand la commune en compte "
         "moins de 10.",
         "",
-        "Tendance du département : évolution du prix médian au m2 (meme département, meme type) "
-        "entre les ventes de 18 à 12 mois avant la vente et celles de 12 à 6 mois avant. Elle indique "
-        "au modèle si le marché montait ou baissait, avec les seules ventes déjà publiées.",
-        "",
         "| Période | Ventes | Commune | Département | Aucun |",
         "|---|---:|---:|---:|---:|",
     ]

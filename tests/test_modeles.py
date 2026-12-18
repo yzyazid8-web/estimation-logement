@@ -20,7 +20,7 @@ from estimation_logement.modeles import (
 )
 
 
-def ventes(n: int = 600, debut: date = date(2021, 10, 1), graine: int = 0) -> pd.DataFrame:
+def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.DataFrame:
     """Fausses ventes d'apprentissage : le prix dépend de la surface et du prix local."""
     rng = np.random.default_rng(graine)
     surface = rng.uniform(20, 150, n)
@@ -28,7 +28,7 @@ def ventes(n: int = 600, debut: date = date(2021, 10, 1), graine: int = 0) -> pd
     prix = surface * prix_m2_local * np.exp(rng.normal(0, 0.05, n))
     return pd.DataFrame(
         {
-            "date_mutation": [debut + timedelta(days=int(j)) for j in rng.integers(0, 270, n)],
+            "date_mutation": [debut + timedelta(days=int(j)) for j in rng.integers(0, 365, n)],
             "periode": "apprentissage",
             "prix": prix,
             "log_prix": np.log(prix),
@@ -44,15 +44,16 @@ def ventes(n: int = 600, debut: date = date(2021, 10, 1), graine: int = 0) -> pd
             "prix_m2_local": prix_m2_local,
             "source_local": rng.choice(["commune", "departement"], n),
             "ventes_locales_commune": rng.integers(0, 100, n),
+            "tendance_departement": rng.normal(0, 0.03, n),
         }
     )
 
 
 def test_reglage_pris_dans_l_apprentissage_seul() -> None:
     entr, regl = decouper_reglage(ventes())
-    assert pd.to_datetime(entr.date_mutation).max() < pd.Timestamp("2022-04-01")
-    assert pd.to_datetime(regl.date_mutation).min() >= pd.Timestamp("2022-04-01")
-    assert pd.to_datetime(regl.date_mutation).max() < pd.Timestamp("2022-07-01")
+    assert pd.to_datetime(entr.date_mutation).max() < pd.Timestamp("2023-04-01")
+    assert pd.to_datetime(regl.date_mutation).min() >= pd.Timestamp("2023-04-01")
+    assert pd.to_datetime(regl.date_mutation).max() < pd.Timestamp("2023-07-01")
 
 
 def test_reglage_refuse_la_validation() -> None:
@@ -61,7 +62,7 @@ def test_reglage_refuse_la_validation() -> None:
     with pytest.raises(ValueError):
         decouper_reglage(df)
     df = ventes()
-    df.loc[df.index[0], "date_mutation"] = date(2022, 8, 1)
+    df.loc[df.index[0], "date_mutation"] = date(2023, 8, 1)
     with pytest.raises(ValueError):
         decouper_reglage(df)
 
@@ -123,7 +124,7 @@ def test_bootstrap_nul_pour_deux_estimations_identiques() -> None:
 
 @pytest.mark.parametrize("nom", ["lineaire", "xgboost", "lightgbm", "catboost"])
 def test_chaque_modele_s_entraine_avec_arret_anticipe(nom: str) -> None:
-    entr, regl = ventes(400), ventes(200, debut=date(2022, 4, 1), graine=1)
+    entr, regl = ventes(400), ventes(200, debut=date(2023, 4, 1), graine=1)
     categories = Categories().apprendre(variables(entr))
     x_e, x_r = preparer_x(nom, entr, categories), preparer_x(nom, regl, categories)
     params = {

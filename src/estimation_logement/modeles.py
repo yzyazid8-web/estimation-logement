@@ -20,12 +20,13 @@ NUMERIQUES = [
     "longitude",
     "log_prix_m2_local",
     "log_ventes_locales",
+    "tendance_departement",
 ]
 CATEGORIELLES = ["type_local", "code_departement", "source_local"]
 COLONNES_LUES = [
     "date_mutation", "periode", "prix", "log_prix", "type_local", "surface", "pieces",
     "surface_terrain", "nb_dependances", "nombre_lots", "code_departement", "latitude",
-    "longitude", "prix_m2_local", "source_local", "ventes_locales_commune",
+    "longitude", "prix_m2_local", "source_local", "ventes_locales_commune", "tendance_departement",
 ]  # fmt: skip
 OPTIONS = ("prix", "ecart")  # cible : le prix, ou l'écart à la référence (prix local x surface)
 GRAINE = 0
@@ -46,7 +47,7 @@ def charger_apprentissage_et_validation(
 
 
 def decouper_reglage(apprentissage: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Entrainement (avant avril 2022) et réglage (avril à juin 2022), pris dans l'apprentissage seul."""
+    """Entrainement (avant avril 2023) et réglage (avril à juin 2023), pris dans l'apprentissage seul."""
     if (apprentissage.periode != "apprentissage").any():
         raise ValueError("le réglage ne doit utiliser que la période d'apprentissage")
     dates = pd.to_datetime(apprentissage.date_mutation)
@@ -69,6 +70,7 @@ def variables(df: pd.DataFrame) -> pd.DataFrame:
             "longitude": df.longitude,
             "log_prix_m2_local": np.log(df.prix_m2_local),
             "log_ventes_locales": np.log1p(df.ventes_locales_commune),
+            "tendance_departement": df.tendance_departement,
             "type_local": df.type_local.astype(str),
             "code_departement": df.code_departement.astype(str),
             "source_local": df.source_local.astype(str),
@@ -188,7 +190,7 @@ def entrainer(
 ) -> tuple[Any, int | None]:
     """Entraine un modèle ; avec des données d'arret, renvoie aussi le meilleur nombre d'arbres.
 
-    Les données d'arret anticipé viennent toujours du réglage (avril à juin 2022), jamais de la validation.
+    Les données d'arret anticipé viennent toujours du réglage (avril à juin 2023), jamais de la validation.
     Sans elles, on réentraine avec le nombre d'arbres trouvé pendant le réglage.
     """
     arbres = n_arbres or ARBRES_MAX

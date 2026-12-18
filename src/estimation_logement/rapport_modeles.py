@@ -72,10 +72,10 @@ def ecrire_rapport(
         "",
         "Réglage des hyperparamètres avec Optuna, meme budget pour chaque modèle "
         f"({budget['essais']} essais ou {budget['duree_max_s'] // 60} minutes, au premier atteint) : "
-        f"entrainement sur un échantillon fixe de {nombre(v['entrainement_reglage'])} ventes d'octobre 2021 à mars 2022, "
-        f"mesure et arret anticipé sur {nombre(v['reglage'])} ventes d'avril à juin 2022. Le meilleur réglage est "
+        f"entrainement sur un échantillon fixe de {nombre(v['entrainement_reglage'])} ventes de juillet 2022 à mars 2023, "
+        f"mesure et arret anticipé sur {nombre(v['reglage'])} ventes d'avril à juin 2023. Le meilleur réglage est "
         f"réentrainé sur tout l'apprentissage ({nombre(v['apprentissage'])} ventes), puis mesuré une seule fois sur la "
-        f"validation ({nombre(v['validation'])} ventes du second semestre 2022). Le test reste verrouillé.",
+        f"validation ({nombre(v['validation'])} ventes du second semestre 2023). Le test reste verrouillé.",
         "",
         "Deux cibles : le **prix** (son logarithme), ou l'**écart à la référence** (prix local récent × surface), "
         "le niveau des prix venant alors du prix local récent.",

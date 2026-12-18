@@ -9,18 +9,20 @@ import duckdb
 from estimation_logement import DOSSIER_DONNEES, RACINE
 
 # périodes, bornes de début incluses
-DEBUT_HISTORIQUE = date(2021, 1, 1)  # sert seulement d'historique au prix local récent
-DEBUT_APPRENTISSAGE = date(2021, 10, 1)
-DEBUT_REGLAGE = date(2022, 4, 1)  # fin de l'apprentissage : réglage des hyperparamètres
-DEBUT_VALIDATION = date(2022, 7, 1)
-DEBUT_TEST = date(2023, 1, 1)
+# l'historique couvre les 18 mois dont a besoin la première vente de l'apprentissage
+DEBUT_HISTORIQUE = date(2021, 1, 1)  # sert seulement d'historique aux variables de marché
+DEBUT_APPRENTISSAGE = date(2022, 7, 1)
+DEBUT_REGLAGE = date(2023, 4, 1)  # fin de l'apprentissage : réglage des hyperparamètres
+DEBUT_VALIDATION = date(2023, 7, 1)
+DEBUT_TEST = date(2024, 1, 1)
 
 # périmètre et ventes de marché
 TERRAIN_MAX_MAISON_M2 = 10_000  # au-delà : exploitations agricoles, hors périmètre "logement"
 ECART_MAX_MEDIANE = 5  # prix au m2 gardé entre médiane / 5 et médiane x 5 (département, type)
 
-DELAI_PUBLICATION_JOURS = 183
-FENETRE_JOURS = 365
+# variables de marché : seulement les ventes déjà publiées à la date de la vente
+DELAI_PUBLICATION_MOIS = 6  # DVF est publié avec environ 6 mois de retard en moyenne
+FENETRE_MOIS = 12
 MIN_VENTES_LOCALES = 10
 
 JEU = DOSSIER_DONNEES / "jeu.parquet"
@@ -68,20 +70,36 @@ def construire(
         con, f"prix au m2 à moins de {ECART_MAX_MEDIANE} fois la médiane", "etape_marche"
     )
 
-    # prix local récent : ventes publiées au moment de la vente, sur 12 mois
-    debut = DELAI_PUBLICATION_JOURS + FENETRE_JOURS
+    # prix local récent : ventes publiées au moment de la vente, sur 12 mois (de 18 à 6 mois avant)
+    debut = DELAI_PUBLICATION_MOIS + FENETRE_MOIS
     fenetre = (
-        f"order by date_mutation range between interval {debut} days preceding "
-        f"and interval {DELAI_PUBLICATION_JOURS} days preceding"
+        f"order by date_mutation range between interval {debut} months preceding "
+        f"and interval {DELAI_PUBLICATION_MOIS} months preceding"
     )
+    # tendance du département : 6 mois les plus récents publiés (de 12 à 6 mois avant la vente)
+    # contre les 6 mois d'avant (de 18 à 12 mois avant), sans jour commun aux deux fenetres
+    milieu = DELAI_PUBLICATION_MOIS + FENETRE_MOIS // 2
+    recente = (
+        f"order by date_mutation range between interval {milieu} months preceding "
+        f"and interval {DELAI_PUBLICATION_MOIS} months preceding"
+    )
+    ancienne = (
+        f"order by date_mutation range between interval {debut} months preceding "
+        f"and interval '{milieu} months 1 day' preceding"
+    )
+    departement = "partition by code_departement, type_local"
     con.execute(
         f"""
         create or replace table etape_local as
         select *,
             median(prix_m2) over (partition by code_commune, type_local {fenetre}) as m2_commune,
             count(*) over (partition by code_commune, type_local {fenetre}) as n_commune,
-            median(prix_m2) over (partition by code_departement, type_local {fenetre}) as m2_departement,
-            count(*) over (partition by code_departement, type_local {fenetre}) as n_departement
+            median(prix_m2) over ({departement} {fenetre}) as m2_departement,
+            count(*) over ({departement} {fenetre}) as n_departement,
+            median(prix_m2) over ({departement} {recente}) as m2_recent,
+            count(*) over ({departement} {recente}) as n_recent,
+            median(prix_m2) over ({departement} {ancienne}) as m2_ancien,
+            count(*) over ({departement} {ancienne}) as n_ancien
         from etape_marche
         """
     )
@@ -96,12 +114,14 @@ def construire(
                  when n_departement >= {MIN_VENTES_LOCALES} then m2_departement end as prix_m2_local,
             case when n_commune >= {MIN_VENTES_LOCALES} then 'commune'
                  when n_departement >= {MIN_VENTES_LOCALES} then 'departement' end as source_local,
-            n_commune as ventes_locales_commune
+            n_commune as ventes_locales_commune,
+            case when n_recent >= {MIN_VENTES_LOCALES} and n_ancien >= {MIN_VENTES_LOCALES}
+                 then ln(m2_recent / m2_ancien) end as tendance_departement
         from etape_local
         where periode <> 'historique'
         """
     )
-    comptes += compter(con, "sans l'historique (janvier à septembre 2021)", "jeu")
+    comptes += compter(con, "sans l'historique (janvier 2021 à juin 2022)", "jeu")
     return comptes
 
 

@@ -1,13 +1,4 @@
-"""Réglage, entrainement final et comparaison des modèles sur la validation.
-
-Pour chaque cible (prix, ou écart à la référence) et chaque modèle :
-1. réglage des hyperparamètres avec Optuna, meme budget pour tous : entrainement sur un échantillon
-   fixe d'octobre 2021 à mars 2022, mesure et arret anticipé sur avril à juin 2022 ;
-2. réentrainement du meilleur réglage sur tout l'apprentissage ;
-3. une seule mesure sur la validation (second semestre 2022), avec intervalles par bootstrap apparié.
-
-Le test n'est jamais lu. Les modèles restent dans `models/`, jamais versionné.
-"""
+"""Réglage, entrainement final et comparaison des modèles sur la validation."""
 
 import gc
 import json
@@ -22,8 +13,10 @@ import pandas as pd
 from estimation_logement import DOSSIER_DONNEES, RACINE
 from estimation_logement.mesures import mdape, resume
 from estimation_logement.modeles import (
+    CATEGORIELLES,
     ESPACES,
     GRAINE,
+    NUMERIQUES,
     OPTIONS,
     Categories,
     charger_apprentissage_et_validation,
@@ -35,6 +28,7 @@ from estimation_logement.modeles import (
     prix_estime,
     variables,
 )
+from estimation_logement.preparation import DEBUT_APPRENTISSAGE, DEBUT_TEST
 
 ECHANTILLON_REGLAGE = 200_000
 ESSAIS = 40
@@ -111,7 +105,7 @@ def controle_cible_melangee(entr: pd.DataFrame, regl: pd.DataFrame) -> dict[str,
 def main() -> None:
     import mlflow
 
-    # suivi local des expériences, jamais versionné 
+    # suivi local des expériences, jamais versionné
     mlflow.set_tracking_uri(f"sqlite:///{(RACINE / 'mlflow.db').as_posix()}")
     mlflow.set_experiment("estimation-logement")
     DOSSIER_MODELES.mkdir(exist_ok=True)
@@ -121,8 +115,15 @@ def main() -> None:
     echantillon = entr.sample(min(ECHANTILLON_REGLAGE, len(entr)), random_state=GRAINE)
     prix_v = validation.prix.to_numpy()
     reference_v = np.exp(log_reference(validation))
-    # reprise : si un calcul avec le meme budget a été interrompu, on garde les modèles terminés
-    budget = {"essais": ESSAIS, "duree_max_s": DUREE_MAX_S, "echantillon": ECHANTILLON_REGLAGE}
+    # reprise : si un calcul avec le meme budget, le meme calendrier et les memes variables a été
+    # interrompu, on garde les modèles terminés ; sinon tout est recalculé
+    budget = {
+        "essais": ESSAIS,
+        "duree_max_s": DUREE_MAX_S,
+        "echantillon": ECHANTILLON_REGLAGE,
+        "calendrier": [str(DEBUT_APPRENTISSAGE), str(DEBUT_TEST)],
+        "variables": NUMERIQUES + CATEGORIELLES,
+    }
     precedent = json.loads(RESULTATS.read_text(encoding="utf-8")) if RESULTATS.exists() else {}
     if precedent.get("budget") == budget:
         resultats: dict[str, Any] = precedent

@@ -9,7 +9,7 @@ from estimation_logement.mesures import resume
 
 RAPPORT = RACINE / "reports" / "jeu_de_donnees.md"
 PERIODES = ("apprentissage", "validation", "test")
-# le tableau des étapes montre aussi l'historique (janvier à mars 2021), retiré à la dernière étape
+# le tableau des étapes montre aussi l'historique (janvier 2021 à juin 2022), retiré à la dernière étape
 COLONNES_ETAPES = ("historique", *PERIODES)
 ILE_DE_FRANCE = ("75", "77", "78", "91", "92", "93", "94", "95")
 
@@ -60,9 +60,10 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Ventes par période",
         "",
-        "Apprentissage : octobre 2021 à juin 2022, dont avril à juin 2022 pour le réglage des "
-        "hyperparamètres. Validation : second semestre 2022, pour choisir le modèle. Test verrouillé : "
-        "2023 à 2025. Janvier à septembre 2021 servent seulement d'historique au prix local récent.",
+        "Apprentissage : juillet 2022 à juin 2023, dont avril à juin 2023 pour le réglage des "
+        "hyperparamètres. Validation : second semestre 2023, pour choisir le modèle. Test verrouillé : "
+        "2024 et 2025. Janvier 2021 à juin 2022 servent seulement d'historique : les 18 mois dont a "
+        "besoin la première vente de l'apprentissage.",
         "",
         "| Étape | " + " | ".join(COLONNES_ETAPES) + " |",
         "|---|" + "---:|" * len(COLONNES_ETAPES),
@@ -79,6 +80,10 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "mois avant la vente : DVF est publié avec plusieurs mois de retard, une estimation ne connait "
         "donc pas les ventes les plus récentes. Médiane du département quand la commune en compte "
         "moins de 10.",
+        "",
+        "Tendance du département : évolution du prix médian au m2 (meme département, meme type) "
+        "entre les ventes de 18 à 12 mois avant la vente et celles de 12 à 6 mois avant. Elle indique "
+        "au modèle si le marché montait ou baissait, avec les seules ventes déjà publiées.",
         "",
         "| Période | Ventes | Commune | Département | Aucun |",
         "|---|---:|---:|---:|---:|",

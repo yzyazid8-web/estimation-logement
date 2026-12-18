@@ -20,12 +20,22 @@ NUMERIQUES = [
     "longitude",
     "log_prix_m2_local",
     "log_ventes_locales",
+    # commune (INSEE, éditions publiées avant la période étudiée)
+    "log_niveau_vie_median",
+    "log_logements",
+    "part_vacants",
+    "part_residences_secondaires",
+    "part_maisons",
+    "part_proprietaires",
+    "part_avant_1946",
 ]
 CATEGORIELLES = ["type_local", "code_departement", "source_local"]
 COLONNES_LUES = [
     "date_mutation", "periode", "prix", "log_prix", "type_local", "surface", "pieces",
     "surface_terrain", "nb_dependances", "nombre_lots", "code_departement", "latitude",
     "longitude", "prix_m2_local", "source_local", "ventes_locales_commune",
+    "niveau_vie_median", "logements", "part_vacants", "part_residences_secondaires",
+    "part_maisons", "part_proprietaires", "part_avant_1946",
 ]  # fmt: skip
 OPTIONS = ("prix", "ecart")  # cible : le prix, ou l'écart à la référence (prix local x surface)
 GRAINE = 0
@@ -69,6 +79,13 @@ def variables(df: pd.DataFrame) -> pd.DataFrame:
             "longitude": df.longitude,
             "log_prix_m2_local": np.log(df.prix_m2_local),
             "log_ventes_locales": np.log1p(df.ventes_locales_commune),
+            "log_niveau_vie_median": np.log(df.niveau_vie_median),
+            "log_logements": np.log1p(df.logements),
+            "part_vacants": df.part_vacants,
+            "part_residences_secondaires": df.part_residences_secondaires,
+            "part_maisons": df.part_maisons,
+            "part_proprietaires": df.part_proprietaires,
+            "part_avant_1946": df.part_avant_1946,
             "type_local": df.type_local.astype(str),
             "code_departement": df.code_departement.astype(str),
             "source_local": df.source_local.astype(str),
@@ -119,13 +136,21 @@ class Categories:
 
 def modele_lineaire(params: dict[str, Any]) -> Any:
     from sklearn.compose import ColumnTransformer
+    from sklearn.impute import SimpleImputer
     from sklearn.linear_model import Ridge
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
     transformation = ColumnTransformer(
         [
-            ("num", StandardScaler(), NUMERIQUES),
+            # valeur manquante remplacée par la médiane de l'entrainement, puis mise à l'échelle
+            (
+                "num",
+                Pipeline(
+                    [("mediane", SimpleImputer(strategy="median")), ("echelle", StandardScaler())]
+                ),
+                NUMERIQUES,
+            ),
             ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORIELLES),
         ]
     )

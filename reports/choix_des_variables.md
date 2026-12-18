@@ -1,10 +1,29 @@
-# Variables essayées puis écartées
+# Choix des variables
 
 Une variable n'est gardée que si elle réduit l'erreur dans chacun des découpages mesurés sur
 l'apprentissage, avec un intervalle à 95 % qui ne contient pas 0. La validation et le test ne servent
 pas à ce choix.
 
-## Tendance des prix du département
+## Variables de la commune (INSEE) : gardées
+
+Sept variables fixes par commune, tirées d'éditions publiées avant la première vente de
+l'apprentissage (juillet 2022) : niveau de vie médian (Filosofi 2019, publié en janvier 2022) ;
+nombre de logements, parts de logements vacants, de résidences secondaires, de maisons, de
+propriétaires et du parc construit avant 1946 (recensement 2018, publié en juin 2021). Au moins
+99,2 % des ventes retrouvent leur commune ; les autres (surtout Guadeloupe et Guyane, absentes de
+Filosofi) gardent une valeur manquante.
+
+| Entrainement | Mesure | Modèle | Avec | Sans | Écart [IC 95 %] |
+|---|---|---|---:|---:|---|
+| juil. à déc. 2022 | janv. à mars 2023 | LightGBM | 16,91 % | 17,12 % | -0,21 pt [-0,25 ; -0,16] |
+| juil. à déc. 2022 | janv. à mars 2023 | XGBoost | 16,86 % | 17,00 % | -0,14 pt [-0,20 ; -0,09] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | LightGBM | 16,91 % | 17,11 % | -0,21 pt [-0,26 ; -0,16] |
+| juil. 2022 à mars 2023 | avril à juin 2023 | XGBoost | 16,81 % | 16,97 % | -0,16 pt [-0,21 ; -0,11] |
+
+Gain dans les quatre cas, avec des réglages choisis sans ces variables, ce qui les désavantage.
+Elles sont gardées.
+
+## Tendance des prix du département : écartée
 
 Évolution du prix médian au m2 (meme département, meme type de bien) entre les ventes de 18 à 12 mois
 avant la vente et celles de 12 à 6 mois avant, seulement des ventes déjà publiées. Idée : indiquer au

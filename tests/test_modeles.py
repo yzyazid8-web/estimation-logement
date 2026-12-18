@@ -44,6 +44,13 @@ def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.
             "prix_m2_local": prix_m2_local,
             "source_local": rng.choice(["commune", "departement"], n),
             "ventes_locales_commune": rng.integers(0, 100, n),
+            "niveau_vie_median": rng.uniform(15000, 35000, n),
+            "logements": rng.integers(50, 100000, n),
+            "part_vacants": rng.uniform(0, 0.2, n),
+            "part_residences_secondaires": rng.uniform(0, 0.5, n),
+            "part_maisons": rng.uniform(0, 1, n),
+            "part_proprietaires": rng.uniform(0.2, 0.9, n),
+            "part_avant_1946": rng.uniform(0, 0.6, n),
         }
     )
 
@@ -88,8 +95,19 @@ def test_mise_a_l_echelle_apprise_sur_l_entrainement() -> None:
     autre["surface"] *= 10  # une autre distribution ne doit pas changer la mise à l'échelle
     modele, _ = entrainer("lineaire", {"alpha": 1.0}, variables(entr), cible(entr, "prix"))
     predire("lineaire", modele, variables(autre))
-    echelle = modele.named_steps["transformation"].named_transformers_["num"]
+    echelle = modele.named_steps["transformation"].named_transformers_["num"]["echelle"]
     np.testing.assert_allclose(echelle.mean_, variables(entr)[NUMERIQUES].mean().to_numpy())
+
+
+def test_valeurs_manquantes_remplacees_par_la_mediane_de_l_entrainement() -> None:
+    entr, autre = ventes(), ventes(graine=1)
+    entr.loc[entr.index[:50], "niveau_vie_median"] = np.nan  # secret statistique
+    autre["niveau_vie_median"] = np.nan
+    modele, _ = entrainer("lineaire", {"alpha": 1.0}, variables(entr), cible(entr, "prix"))
+    assert np.isfinite(predire("lineaire", modele, variables(autre))).all()
+    mediane = modele.named_steps["transformation"].named_transformers_["num"]["mediane"]
+    i = NUMERIQUES.index("log_niveau_vie_median")
+    assert mediane.statistics_[i] == pytest.approx(variables(entr).log_niveau_vie_median.median())
 
 
 @pytest.mark.parametrize("option", ["prix", "ecart"])

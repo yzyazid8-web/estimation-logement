@@ -38,10 +38,25 @@ def periode(colonne: str = "date_mutation") -> str:
     )
 
 
+COLONNES_COMMUNES = (
+    "niveau_vie_median", "logements", "part_vacants", "part_residences_secondaires",
+    "part_maisons", "part_proprietaires", "part_avant_1946",
+)  # fmt: skip
+
+
 def construire(
     con: duckdb.DuckDBPyConnection, ventes: str = "ventes"
 ) -> list[tuple[str, str, int]]:
-    """Construit la table `jeu` à partir de la table ou vue `ventes` ; renvoie (étape, période, n)."""
+    """Construit la table `jeu` à partir de la table ou vue `ventes` ; renvoie (étape, période, n).
+
+    Les variables INSEE viennent de la table `communes` si elle existe (sinon elles restent vides).
+    """
+    tables = {
+        t for (t,) in con.execute("select table_name from information_schema.tables").fetchall()
+    }
+    if "communes" not in tables:
+        colonnes = ", ".join(f"{c} double" for c in COLONNES_COMMUNES)
+        con.execute(f"create table communes (code_commune varchar, {colonnes})")
     con.execute(
         f"create or replace table etape_periode as "
         f"select *, prix / surface as prix_m2, {periode()} as periode from {ventes}"
@@ -99,8 +114,10 @@ def construire(
                  when n_departement >= {MIN_VENTES_LOCALES} then m2_departement end as prix_m2_local,
             case when n_commune >= {MIN_VENTES_LOCALES} then 'commune'
                  when n_departement >= {MIN_VENTES_LOCALES} then 'departement' end as source_local,
-            n_commune as ventes_locales_commune
+            n_commune as ventes_locales_commune,
+            {", ".join(f"c.{x}" for x in COLONNES_COMMUNES)}
         from etape_local
+        left join communes c using (code_commune)
         where periode <> 'historique'
         """
     )
@@ -146,6 +163,7 @@ def noter_ouverture_test(motif: str, journal: Path = JOURNAL_TEST) -> None:
 
 
 def main() -> None:
+    from estimation_logement.donnees.insee import charger_communes
     from estimation_logement.reference import ecrire_rapport
 
     con = duckdb.connect(
@@ -154,6 +172,7 @@ def main() -> None:
     con.execute(
         f"create view ventes as select * from read_parquet('{(DOSSIER_DONNEES / 'ventes.parquet').as_posix()}')"
     )
+    charger_communes(con)
     comptes = construire(con)
     con.execute(f"copy jeu to '{JEU.as_posix()}' (format parquet)")
     seuils = con.execute("select count(*) from medianes_reference").fetchone()

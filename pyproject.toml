@@ -76,6 +76,7 @@ typecheck = "mypy src"
 test = "pytest"
 check = ["lint", "format-check", "typecheck", "test"]
 telecharger = "python -m estimation_logement.donnees.telechargement"
+telecharger-insee = "python -m estimation_logement.donnees.insee"
 nettoyer = "python -m estimation_logement.donnees.rapport"
 preparer = "python -m estimation_logement.preparation"
 comparer = "python -m estimation_logement.comparaison"

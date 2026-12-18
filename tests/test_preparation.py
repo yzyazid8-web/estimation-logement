@@ -146,3 +146,24 @@ def test_constantes_coherentes() -> None:
         < preparation.DEBUT_VALIDATION
         < preparation.DEBUT_TEST
     )
+
+
+def test_variables_de_la_commune_jointes_sans_dupliquer_les_ventes() -> None:
+    con = duckdb.connect()
+    con.execute(f"create table ventes ({COLONNES})")
+    con.executemany(
+        f"insert into ventes values ({', '.join(['?'] * 14)})",
+        HISTOIRE + [vente("a", CIBLE, 2000), vente("b", CIBLE, 2100, commune="01999")],
+    )
+    colonnes = ", ".join(f"{c} double" for c in preparation.COLONNES_COMMUNES)
+    con.execute(f"create table communes (code_commune varchar, {colonnes})")
+    valeurs = [0.1] * len(preparation.COLONNES_COMMUNES)
+    con.execute(f"insert into communes values ('01001', {', '.join(map(str, valeurs))})")
+    construire(con)
+    lignes = con.execute("select prix / 50, part_vacants from jeu order by 1").fetchall()
+    assert lignes == [(2000, 0.1), (2100, None)]  # commune absente des fichiers : valeur manquante
+
+
+def test_variables_de_la_commune_vides_sans_fichiers_insee() -> None:
+    con = jeu(HISTOIRE + [vente("a", CIBLE, 2000)])
+    assert con.execute("select niveau_vie_median from jeu").fetchall() == [(None,)]

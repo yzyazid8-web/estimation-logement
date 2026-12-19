@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
+from estimation_logement.publication import dernieres_ventes_publiees
+
 RAYON_TERRE_M = 6_371_000
 
 
@@ -17,29 +19,28 @@ def coordonnees(latitude: pd.Series, longitude: pd.Series) -> np.ndarray:
 
 
 def prix_voisins(
-    ventes: pd.DataFrame, k: int, delai_mois: int, fenetre_mois: int, debut: pd.Timestamp
+    ventes: pd.DataFrame, k: int, fenetre_mois: int, debut: pd.Timestamp
 ) -> pd.DataFrame:
     """Prix médian au m2 des `k` ventes les plus proches et rayon qui les contient, pour chaque vente
     conclue à partir de `debut`.
 
-    Le calcul se fait mois par mois. Toutes les ventes d'un mois voient la meme liste : les ventes
-    conclues au moins `delai_mois` avant le premier jour du mois. Une vente ne voit donc ni les ventes
-    pas encore publiées, ni celles du meme mois, ni elle-meme.
+    Le calcul se fait mise à jour par mise à jour de DVF : toutes les ventes conclues entre deux mises
+    à jour voient la meme liste, celle des derniers mois publiés. Une vente ne voit donc ni les ventes
+    pas encore publiées, ni elle-meme.
     """
     dates = pd.to_datetime(ventes.date_mutation)
-    mois = dates.dt.to_period("M").dt.to_timestamp()
+    connue = dernieres_ventes_publiees(dates)
     position = coordonnees(ventes.latitude, ventes.longitude)
     prix_m2 = ventes.prix_m2.to_numpy(float)
     m2 = np.full(len(ventes), np.nan)
     rayon = np.full(len(ventes), np.nan)
     for type_local in ventes.type_local.unique():
         du_type = (ventes.type_local == type_local).to_numpy()
-        for premier_jour in sorted(mois[du_type & (dates >= debut).to_numpy()].unique()):
-            fin = premier_jour - pd.DateOffset(months=delai_mois)
+        for fin in sorted(connue[du_type & (dates >= debut).to_numpy()].unique()):
             publiees = np.flatnonzero(
-                du_type & (dates >= fin - pd.DateOffset(months=fenetre_mois)) & (dates <= fin)
+                du_type & (dates > fin - pd.DateOffset(months=fenetre_mois)) & (dates <= fin)
             )
-            cibles = np.flatnonzero(du_type & (mois == premier_jour) & (dates >= debut))
+            cibles = np.flatnonzero(du_type & (connue == fin) & (dates >= debut))
             if len(publiees) == 0:
                 continue
             distance, voisin = cKDTree(position[publiees]).query(

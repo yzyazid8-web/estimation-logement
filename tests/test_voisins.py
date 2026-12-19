@@ -8,7 +8,7 @@ import pytest
 
 from estimation_logement.voisins import coordonnees, prix_voisins
 
-CIBLE = date(2022, 9, 15)  # photo du 1er septembre 2022 : ventes du 01/03/2021 au 01/03/2022
+CIBLE = date(2022, 9, 15)  # ventes connues : année 2021, publiée en avril 2022
 
 
 def calculer(ventes: list[tuple], k: int = 2) -> pd.DataFrame:
@@ -16,7 +16,7 @@ def calculer(ventes: list[tuple], k: int = 2) -> pd.DataFrame:
     df = pd.DataFrame(
         ventes, columns=["id_mutation", "date_mutation", "prix_m2", "latitude", "type_local"]
     ).assign(longitude=5.0)
-    resultat = prix_voisins(df, k, 6, 12, pd.Timestamp("2022-07-01"))
+    resultat = prix_voisins(df, k, 12, pd.Timestamp("2022-07-01"))
     return resultat.set_index("id_mutation")
 
 
@@ -39,10 +39,10 @@ def test_seulement_les_k_plus_proches_du_meme_type() -> None:
 @pytest.mark.parametrize(
     ("jour", "visible"),
     [
-        (date(2021, 2, 28), False),  # trop ancienne
-        (date(2021, 3, 1), True),
-        (date(2022, 3, 1), True),
-        (date(2022, 3, 2), False),  # pas encore publiée
+        (date(2020, 12, 31), False),  # trop ancienne
+        (date(2021, 1, 1), True),
+        (date(2021, 12, 31), True),
+        (date(2022, 1, 1), False),  # pas encore publiée
         (date(2022, 9, 1), False),  # meme mois
         (CIBLE, False),  # meme jour
         (date(2022, 10, 1), False),  # future

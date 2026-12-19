@@ -49,25 +49,25 @@ def ligne(con: duckdb.DuckDBPyConnection, jour: date, commune_prix: float) -> tu
     ).fetchone()
 
 
-# douze ventes à 2 000 €/m2 dans la commune, de septembre 2021 à février 2022 (historique)
-HISTOIRE = [vente(f"h{i}", date(2021, 9, 1) + timedelta(days=15 * i), 2000) for i in range(12)]
-CIBLE = date(2022, 9, 15)  # sa fenetre : du 15/03/2021 au 15/03/2022, ventes publiées seulement
+# douze ventes à 2 000 €/m2 dans la commune, de juin à novembre 2021 (historique)
+HISTOIRE = [vente(f"h{i}", date(2021, 6, 1) + timedelta(days=15 * i), 2000) for i in range(12)]
+CIBLE = date(2022, 9, 15)  # ses ventes connues : année 2021, publiée en avril 2022
 
 
-def test_prix_local_publie_avec_six_mois_de_retard() -> None:
-    # 13 ventes à 3 000 €/m2 dans chacune des trois zones interdites : les 6 derniers mois (pas encore
-    # publiées), le jour meme, et après. Chaque série suffit à déplacer la médiane des 12 ventes
+def test_prix_local_sans_vente_non_publiee() -> None:
+    # 13 ventes à 3 000 €/m2 dans chacune des trois zones interdites : le début de 2022 (pas encore
+    # publié), le jour meme, et après. Chaque série suffit à déplacer la médiane des 12 ventes
     # publiées à 2 000 €/m2 si elle était comptée à tort.
-    recentes = [vente(f"r{i}", date(2022, 4, 1) + timedelta(days=i), 3000) for i in range(13)]
+    recentes = [vente(f"r{i}", date(2022, 1, 1) + timedelta(days=i), 3000) for i in range(13)]
     meme_jour = [vente(f"j{i}", CIBLE, 3000) for i in range(13)]
     apres = [vente(f"p{i}", CIBLE + timedelta(days=1 + i), 3000) for i in range(13)]
     con = jeu(HISTOIRE + [vente("cible", CIBLE, 2100)] + recentes + meme_jour + apres)
     assert ligne(con, CIBLE, 2100) == (2000, "commune", "apprentissage")
 
 
-def test_fenetre_limitee_a_dix_huit_mois() -> None:
-    # plus de 18 mois après la dernière vente de l'historique : plus aucune vente dans la fenetre
-    jour = HISTOIRE[-1][1] + timedelta(days=549)
+def test_fenetre_limitee_aux_douze_derniers_mois_publies() -> None:
+    # en mai 2023, les 12 derniers mois publiés sont ceux de 2022 : l'historique de 2021 est sorti
+    jour = date(2023, 5, 1)
     reference = vente("ref", CIBLE, 2000, commune="01999")  # fixe la médiane d'apprentissage
     con = jeu(HISTOIRE + [reference, vente("tard", jour, 2100)])
     assert ligne(con, jour, 2100)[:2] == (None, None)
@@ -209,18 +209,18 @@ def test_prix_de_l_immeuble_sans_vente_non_publiee_ni_la_vente_elle_meme() -> No
     # dans le meme immeuble : la seule vente publiée est à 2 000 €/m2, les autres sont interdites
     con = jeu(
         [
-            vente("trop_ancienne", date(2021, 3, 14), 2900),
-            vente("publiee", date(2022, 3, 15), 2000),
-            vente("pas_encore_publiee", date(2022, 3, 16), 3000),
+            vente("trop_ancienne", date(2020, 12, 31), 2900),
+            vente("publiee", date(2021, 12, 31), 2000),
+            vente("pas_encore_publiee", date(2022, 1, 1), 3000),
             vente("meme_jour", CIBLE, 3100),
             vente("cible", CIBLE, 2100),
             vente("future", CIBLE + timedelta(days=1), 3200),
         ]
     )
     assert proches(con, 2100) == (2000, 1, 2000, 1)
-    # ventes voisines : la photo du 1er septembre ne contient que les ventes du 01/03/2021 au 01/03/2022
+    # ventes voisines : la meme règle, donc la meme vente
     voisins = con.execute("select m2_voisins from jeu where prix = 2100 * 50").fetchone()
-    assert voisins == (2900,)
+    assert voisins == (2000,)
 
 
 def test_voisins_independants_de_l_ordre_des_lignes() -> None:

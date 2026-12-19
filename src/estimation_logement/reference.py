@@ -60,10 +60,10 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Ventes par période",
         "",
-        "Apprentissage : juillet 2022 à juin 2023, dont avril à juin 2023 pour le réglage des "
+        "Apprentissage : juillet 2022 à juin 2023, dont octobre à décembre 2022 pour le réglage des "
         "hyperparamètres. Validation : second semestre 2023, pour choisir le modèle. Test verrouillé : "
-        "2024 et 2025. Janvier 2021 à juin 2022 servent seulement d'historique : les 18 mois dont a "
-        "besoin la première vente de l'apprentissage.",
+        "2024 et 2025. Janvier 2021 à juin 2022 servent seulement d'historique : les 12 derniers "
+        "mois publiés au début de l'apprentissage sont ceux de 2021.",
         "",
         "| Étape | " + " | ".join(COLONNES_ETAPES) + " |",
         "|---|" + "---:|" * len(COLONNES_ETAPES),
@@ -76,9 +76,10 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Prix local récent",
         "",
-        "Prix médian au m2 des ventes de la meme commune et du meme type de bien, conclues de 18 à 6 "
-        "mois avant la vente : DVF est publié avec plusieurs mois de retard, une estimation ne connait "
-        "donc pas les ventes les plus récentes. Médiane du département quand la commune en compte "
+        "Prix médian au m2 des ventes de la meme commune et du meme type de bien, sur les 12 "
+        "derniers mois déjà publiés à la date de la vente. DVF est mis à jour en avril (ventes jusqu'à "
+        "fin décembre) et en octobre (ventes jusqu'à fin juin) ; une mise à jour compte à partir du "
+        "mois suivant. Une estimation ne connait donc pas les ventes les plus récentes. Médiane du département quand la commune en compte "
         "moins de 10.",
         "",
         "| Période | Ventes | Commune | Département | Aucun |",

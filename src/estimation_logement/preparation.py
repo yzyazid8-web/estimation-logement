@@ -8,13 +8,16 @@ import duckdb
 import pandas as pd
 
 from estimation_logement import DOSSIER_DONNEES, RACINE
+from estimation_logement.publication import dernieres_ventes_publiees
 from estimation_logement.voisins import prix_voisins
 
 # périodes, bornes de début incluses
-# l'historique couvre les 18 mois dont a besoin la première vente de l'apprentissage
+# l'historique commence un an avant la dernière vente publiée au début de l'apprentissage
 DEBUT_HISTORIQUE = date(2021, 1, 1)  # sert seulement d'historique aux variables de marché
 DEBUT_APPRENTISSAGE = date(2022, 7, 1)
-DEBUT_REGLAGE = date(2023, 4, 1)  # fin de l'apprentissage : réglage des hyperparamètres
+# réglage des hyperparamètres : d'octobre à décembre 2022, les derniers mois déjà publiés quand la
+# validation commence
+DEBUT_REGLAGE = date(2022, 10, 1)
 DEBUT_VALIDATION = date(2023, 7, 1)
 DEBUT_TEST = date(2024, 1, 1)
 
@@ -22,8 +25,7 @@ DEBUT_TEST = date(2024, 1, 1)
 TERRAIN_MAX_MAISON_M2 = 10_000  # au-delà : exploitations agricoles, hors périmètre "logement"
 ECART_MAX_MEDIANE = 5  # prix au m2 gardé entre médiane / 5 et médiane x 5 (département, type)
 
-# variables de marché : seulement les ventes déjà publiées à la date de la vente
-DELAI_PUBLICATION_MOIS = 6  # DVF est publié avec environ 6 mois de retard en moyenne
+# variables de marché : les 12 derniers mois déjà publiés à la date de la vente (voir publication.py)
 FENETRE_MOIS = 12
 MIN_VENTES_LOCALES = 10
 # identifiant de parcelle : commune (5 caractères), préfixe (3), section (2), numéro (4)
@@ -90,30 +92,43 @@ def construire(
         con, f"prix au m2 à moins de {ECART_MAX_MEDIANE} fois la médiane", "etape_marche"
     )
 
-    # prix local récent : ventes publiées au moment de la vente, sur 12 mois (de 18 à 6 mois avant)
-    debut = DELAI_PUBLICATION_MOIS + FENETRE_MOIS
-    fenetre = (
-        f"order by date_mutation range between interval {debut} months preceding "
-        f"and interval {DELAI_PUBLICATION_MOIS} months preceding"
+    # dernière vente publiée à la date de chaque vente : une seule règle pour toutes les variables
+    jours = con.execute("select distinct date_mutation from etape_marche").df()
+    jours["derniere_publiee"] = dernieres_ventes_publiees(jours.date_mutation)
+    con.register("jours", jours)
+    con.execute(
+        "create or replace table calendrier as "
+        "select date_mutation::date as date_mutation, derniere_publiee::date as derniere_publiee "
+        "from jours"
     )
-    departement = "partition by code_departement, type_local"
-    parcelle = "partition by id_parcelle, type_local"
-    section = f"partition by left(id_parcelle, {LONGUEUR_SECTION}), type_local"
+    con.execute(
+        "create or replace table etape_cibles as "
+        "select * from etape_marche join calendrier using (date_mutation) "
+        "where periode <> 'historique'"
+    )
+    # prix local récent, du plus large au plus proche : la parcelle est l'immeuble d'un appartement,
+    # la section cadastrale un quartier ; memes ventes publiées, meme fenetre
+    prix_par_zone(con, "departement", "code_departement")
+    prix_par_zone(con, "commune", "code_commune")
+    prix_par_zone(con, "section", f"left(id_parcelle, {LONGUEUR_SECTION})")
+    prix_par_zone(con, "parcelle", "id_parcelle")
     con.execute(
         f"""
         create or replace table etape_local as
-        select *,
-            median(prix_m2) over (partition by code_commune, type_local {fenetre}) as m2_commune,
-            count(*) over (partition by code_commune, type_local {fenetre}) as n_commune,
-            median(prix_m2) over ({departement} {fenetre}) as m2_departement,
-            count(*) over ({departement} {fenetre}) as n_departement,
-            -- plus près que la commune : la parcelle (l'immeuble d'un appartement), puis la section
-            -- cadastrale (un quartier) ; memes ventes publiées, meme fenetre
-            median(prix_m2) over ({parcelle} {fenetre}) as m2_parcelle,
-            count(*) over ({parcelle} {fenetre}) as ventes_parcelle,
-            median(prix_m2) over ({section} {fenetre}) as m2_section,
-            count(*) over ({section} {fenetre}) as ventes_section
-        from etape_marche
+        select e.*,
+            co.m2 as m2_commune, coalesce(co.n, 0) as n_commune,
+            de.m2 as m2_departement, coalesce(de.n, 0) as n_departement,
+            pa.m2 as m2_parcelle, coalesce(pa.n, 0) as ventes_parcelle,
+            se.m2 as m2_section, coalesce(se.n, 0) as ventes_section
+        from etape_cibles e
+        left join zone_commune co on co.zone = e.code_commune
+            and co.type_local = e.type_local and co.derniere_publiee = e.derniere_publiee
+        left join zone_departement de on de.zone = e.code_departement
+            and de.type_local = e.type_local and de.derniere_publiee = e.derniere_publiee
+        left join zone_parcelle pa on pa.zone = e.id_parcelle
+            and pa.type_local = e.type_local and pa.derniere_publiee = e.derniere_publiee
+        left join zone_section se on se.zone = left(e.id_parcelle, {LONGUEUR_SECTION})
+            and se.type_local = e.type_local and se.derniere_publiee = e.derniere_publiee
         """
     )
     # ventes les plus proches, sans s'arreter aux limites de la commune ou de la section
@@ -123,13 +138,7 @@ def construire(
         "select id_mutation, date_mutation, type_local, latitude, longitude, prix_m2 "
         "from etape_marche order by date_mutation, id_mutation"
     ).df()
-    proches = prix_voisins(
-        ventes_marche,
-        VOISINS,
-        DELAI_PUBLICATION_MOIS,
-        FENETRE_MOIS,
-        pd.Timestamp(DEBUT_APPRENTISSAGE),
-    )
+    proches = prix_voisins(ventes_marche, VOISINS, FENETRE_MOIS, pd.Timestamp(DEBUT_APPRENTISSAGE))
     con.register("voisins", proches)
     con.execute(
         f"""
@@ -151,11 +160,27 @@ def construire(
         from etape_local
         left join communes c using (code_commune)
         left join voisins using (id_mutation)
-        where periode <> 'historique'
         """
     )
     comptes += compter(con, "sans l'historique (janvier 2021 à juin 2022)", "jeu")
     return comptes
+
+
+def prix_par_zone(con: duckdb.DuckDBPyConnection, nom: str, zone: str) -> None:
+    """Table `zone_<nom>` : prix médian et nombre de ventes par zone et type de bien, sur les 12
+    derniers mois publiés, pour chaque mise à jour de DVF. `zone` est l'expression SQL de la zone."""
+    con.execute(
+        f"""
+        create or replace table zone_{nom} as
+        select d.derniere_publiee, {zone} as zone, v.type_local,
+            median(v.prix_m2) as m2, count(*) as n
+        from (select distinct derniere_publiee from etape_cibles) d
+        join etape_marche v
+            on v.date_mutation > d.derniere_publiee - interval {FENETRE_MOIS} months
+            and v.date_mutation <= d.derniere_publiee
+        group by all
+        """
+    )
 
 
 def compter(con: duckdb.DuckDBPyConnection, etape: str, table: str) -> list[tuple[str, str, int]]:

@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from estimation_logement.comparaison import DOSSIER_MODELES, RAPPORT, bootstrap_apparie
+from estimation_logement.mesures import resume
 from estimation_logement.reference import nombre
 
 SIMPLICITE = ["lineaire", "lightgbm", "xgboost", "catboost"]  # du plus simple au plus lourd
@@ -60,6 +61,25 @@ def choisir(
     return retenu, notes
 
 
+def par_mois(validation: pd.DataFrame, estime: np.ndarray, reference: np.ndarray) -> list[str]:
+    """Tableau mensuel : montre si l'erreur et le biais se dégradent quand le marché bouge."""
+    mois = pd.to_datetime(validation.date_mutation).dt.strftime("%Y-%m").to_numpy()
+    prix = validation.prix.to_numpy()
+    lignes = [
+        "| Mois | Ventes | MdAPE | Biais | MdAPE de la référence | Biais de la référence |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for m in sorted(set(mois)):
+        ici = mois == m
+        modele, ref = resume(prix[ici], estime[ici]), resume(prix[ici], reference[ici])
+        lignes.append(
+            f"| {m} | {nombre(int(ici.sum()))} | {pourcent(modele['mdape'])} | "
+            f"{pourcent(modele['biais'], True)} | {pourcent(ref['mdape'])} | "
+            f"{pourcent(ref['biais'], True)} |"
+        )
+    return lignes
+
+
 def ecrire_rapport(
     resultats: dict[str, Any], validation: pd.DataFrame, reference: np.ndarray
 ) -> None:
@@ -72,10 +92,20 @@ def ecrire_rapport(
         "",
         "Réglage des hyperparamètres avec Optuna, meme budget pour chaque modèle "
         f"({budget['essais']} essais ou {budget['duree_max_s'] // 60} minutes, au premier atteint) : "
-        f"entrainement sur un échantillon fixe de {nombre(v['entrainement_reglage'])} ventes de juillet 2022 à mars 2023, "
-        f"mesure et arret anticipé sur {nombre(v['reglage'])} ventes d'avril à juin 2023. Le meilleur réglage est "
-        f"réentrainé sur tout l'apprentissage ({nombre(v['apprentissage'])} ventes), puis mesuré une seule fois sur la "
-        f"validation ({nombre(v['validation'])} ventes du second semestre 2023). Le test reste verrouillé.",
+        f"entrainement sur un échantillon fixe de {nombre(v['entrainement_reglage'])} ventes de juillet à septembre 2022, "
+        f"mesure et arret anticipé sur {nombre(v['reglage'])} ventes d'octobre à décembre 2022.",
+        "",
+        "Le modèle ne voit que les ventes déjà publiées. DVF est mis à jour en avril (ventes jusqu'à fin décembre) et "
+        "en octobre (ventes jusqu'à fin juin), et une mise à jour compte à partir du mois suivant. Le meilleur réglage "
+        f"est donc réentrainé à chaque mise à jour, puis mesuré sur la validation ({nombre(v['validation'])} ventes du "
+        "second semestre 2023). Le test reste verrouillé.",
+        "",
+        "| Ventes estimées | Dernière vente connue | Ventes apprises |",
+        "|---:|---|---:|",
+        *[
+            f"| {nombre(e['ventes_estimees'])} | {e['derniere_vente']} | {nombre(e['ventes_apprises'])} |"
+            for e in resultats["modeles"][0]["entrainements"]
+        ],
         "",
         "Deux cibles : le **prix** (son logarithme), ou l'**écart à la référence** (prix local récent × surface), "
         "le niveau des prix venant alors du prix local récent.",
@@ -96,6 +126,9 @@ def ecrire_rapport(
             f"[{points(bas)} ; {points(haut)}] | {r['essais']} |"
         )
     retenu, notes = choisir(resultats, validation)
+    estime_retenu = np.load(
+        DOSSIER_MODELES / f"validation_{retenu['modele']}_{retenu['option']}.npy"
+    )
     lignes += [
         "",
         "## Modèle retenu",
@@ -107,6 +140,12 @@ def ecrire_rapport(
         "significativement éloigné (intervalle à 95 % qui contient 0), le plus simple.",
         "",
         *[f"- {n}" for n in notes],
+        "",
+        "## Erreur et biais par mois",
+        "",
+        "Modèle retenu et référence métier, mois par mois sur la validation.",
+        "",
+        *par_mois(validation, estime_retenu, reference),
         "",
         "## Controle de fuite : cible mélangée",
         "",

@@ -1,6 +1,6 @@
 """Modèles d'estimation : régression linéaire et modèles à arbres."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from estimation_logement.preparation import DEBUT_REGLAGE, DEBUT_VALIDATION, JEU
+from estimation_logement.publication import derniere_vente_publiee, dernieres_ventes_publiees
 
 NUMERIQUES = [
     "log_surface",
@@ -70,14 +71,33 @@ def charger_apprentissage_et_validation(
 
 
 def decouper_reglage(apprentissage: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Entrainement (avant avril 2023) et réglage (avril à juin 2023), pris dans l'apprentissage seul."""
+    """Entrainement (juillet à septembre 2022) et réglage (octobre à décembre 2022).
+
+    Les ventes de janvier à juin 2023 sont écartées : elles n'étaient pas encore publiées au début de
+    la validation.
+    """
     if (apprentissage.periode != "apprentissage").any():
         raise ValueError("le réglage ne doit utiliser que la période d'apprentissage")
     dates = pd.to_datetime(apprentissage.date_mutation)
     if (dates >= pd.Timestamp(DEBUT_VALIDATION)).any():
         raise ValueError("une vente de la validation ou du test est entrée dans le réglage")
-    reglage = dates >= pd.Timestamp(DEBUT_REGLAGE)
-    return apprentissage[~reglage].copy(), apprentissage[reglage].copy()
+    entrainement = dates < pd.Timestamp(DEBUT_REGLAGE)
+    publiees = dates <= pd.Timestamp(derniere_vente_publiee(DEBUT_VALIDATION))
+    return apprentissage[entrainement].copy(), apprentissage[~entrainement & publiees].copy()
+
+
+def decouper_par_mise_a_jour(
+    apprentissage: pd.DataFrame, a_estimer: pd.DataFrame
+) -> Iterator[tuple[pd.Timestamp, np.ndarray, np.ndarray]]:
+    """Réentrainement à chaque mise à jour de DVF, comme en production.
+
+    Pour chaque mise à jour : la dernière vente publiée, les lignes de l'apprentissage déjà publiées,
+    et les lignes à estimer pendant que cette mise à jour est la plus récente.
+    """
+    dates = pd.to_datetime(apprentissage.date_mutation)
+    connue = dernieres_ventes_publiees(a_estimer.date_mutation)
+    for fin in sorted(connue.unique()):
+        yield fin, (dates <= fin).to_numpy(), (connue == fin).to_numpy()
 
 
 def ecart_carrez(df: pd.DataFrame) -> pd.Series:
@@ -238,11 +258,7 @@ def entrainer(
     y_arret: np.ndarray | None = None,
     n_arbres: int | None = None,
 ) -> tuple[Any, int | None]:
-    """Entraine un modèle ; avec des données d'arret, renvoie aussi le meilleur nombre d'arbres.
-
-    Les données d'arret anticipé viennent toujours du réglage (avril à juin 2023), jamais de la validation.
-    Sans elles, on réentraine avec le nombre d'arbres trouvé pendant le réglage.
-    """
+    """Entraine un modèle, avec des données d'arret, renvoie aussi le meilleur nombre d'arbres. """
     arbres = n_arbres or ARBRES_MAX
     if nom == "lineaire":
         return modele_lineaire(params).fit(x, y), None

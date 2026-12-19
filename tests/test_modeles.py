@@ -12,12 +12,14 @@ from estimation_logement.modeles import (
     NUMERIQUES,
     Categories,
     cible,
+    decouper_par_mise_a_jour,
     decouper_reglage,
     entrainer,
     predire,
     prix_estime,
     variables,
 )
+from estimation_logement.publication import derniere_vente_publiee
 
 
 def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.DataFrame:
@@ -64,9 +66,10 @@ def ventes(n: int = 600, debut: date = date(2022, 7, 1), graine: int = 0) -> pd.
 
 def test_reglage_pris_dans_l_apprentissage_seul() -> None:
     entr, regl = decouper_reglage(ventes())
-    assert pd.to_datetime(entr.date_mutation).max() < pd.Timestamp("2023-04-01")
-    assert pd.to_datetime(regl.date_mutation).min() >= pd.Timestamp("2023-04-01")
-    assert pd.to_datetime(regl.date_mutation).max() < pd.Timestamp("2023-07-01")
+    assert pd.to_datetime(entr.date_mutation).max() < pd.Timestamp("2022-10-01")
+    assert pd.to_datetime(regl.date_mutation).min() >= pd.Timestamp("2022-10-01")
+    # rien après décembre 2022 : pas encore publié quand la validation commence
+    assert pd.to_datetime(regl.date_mutation).max() <= pd.Timestamp("2022-12-31")
 
 
 def test_reglage_refuse_la_validation() -> None:
@@ -78,6 +81,19 @@ def test_reglage_refuse_la_validation() -> None:
     df.loc[df.index[0], "date_mutation"] = date(2023, 8, 1)
     with pytest.raises(ValueError):
         decouper_reglage(df)
+
+
+def test_reentrainement_sur_les_seules_ventes_publiees() -> None:
+    apprentissage, validation = ventes(), ventes(debut=date(2023, 7, 1), graine=1)
+    dates_v = pd.to_datetime(validation.date_mutation)
+    vues = np.zeros(len(validation), dtype=int)
+    for fin, publiees, lignes in decouper_par_mise_a_jour(apprentissage, validation):
+        dernier_appris = pd.to_datetime(apprentissage.date_mutation[publiees]).max()
+        # la vente apprise la plus récente était publiée à la date de la plus ancienne vente estimée
+        assert dernier_appris <= fin
+        assert fin <= pd.Timestamp(derniere_vente_publiee(dates_v[lignes].min().date()))
+        vues += lignes
+    assert (vues == 1).all()  # chaque vente est estimée une fois, par un seul modèle
 
 
 def test_variables_calculees_ligne_par_ligne() -> None:

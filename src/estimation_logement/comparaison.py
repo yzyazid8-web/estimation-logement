@@ -21,6 +21,7 @@ from estimation_logement.modeles import (
     Categories,
     charger_apprentissage_et_validation,
     cible,
+    decouper_par_mise_a_jour,
     decouper_reglage,
     entrainer,
     log_reference,
@@ -28,7 +29,8 @@ from estimation_logement.modeles import (
     prix_estime,
     variables,
 )
-from estimation_logement.preparation import DEBUT_APPRENTISSAGE, DEBUT_TEST
+from estimation_logement.preparation import DEBUT_APPRENTISSAGE, DEBUT_REGLAGE, DEBUT_TEST
+from estimation_logement.publication import MOIS_APRES_AVRIL, MOIS_APRES_OCTOBRE
 
 ECHANTILLON_REGLAGE = 200_000
 ESSAIS = 40
@@ -66,6 +68,39 @@ def regler(
     etude.optimize(objectif, n_trials=ESSAIS, timeout=DUREE_MAX_S)
     meilleur = etude.best_trial
     return meilleur.params, meilleur.user_attrs.get("arbres"), len(etude.trials)
+
+
+def estimer_par_mise_a_jour(
+    nom: str,
+    option: str,
+    params: dict[str, Any],
+    arbres: int | None,
+    apprentissage: pd.DataFrame,
+    a_estimer: pd.DataFrame,
+) -> tuple[np.ndarray, list[dict[str, Any]]]:
+    """Réentraine à chaque mise à jour de DVF et n'estime que les ventes conclues ensuite."""
+    estime = np.full(len(a_estimer), np.nan)
+    entrainements = []
+    for fin, publiees, lignes in decouper_par_mise_a_jour(apprentissage, a_estimer):
+        connues, ventes = apprentissage[publiees], a_estimer[lignes]
+        # catégories apprises sur les seules ventes publiées
+        categories = Categories().apprendre(variables(connues))
+        x = preparer_x(nom, connues, categories)
+        modele, _ = entrainer(nom, params, x, cible(connues, option), n_arbres=arbres)
+        estime[lignes] = prix_estime(
+            ventes, predire(nom, modele, preparer_x(nom, ventes, categories)), option
+        )
+        joblib.dump(modele, DOSSIER_MODELES / f"{nom}_{option}_{fin:%Y-%m}.joblib")
+        entrainements.append(
+            {
+                "derniere_vente": f"{fin:%Y-%m-%d}",
+                "ventes_apprises": len(connues),
+                "ventes_estimees": len(ventes),
+            }
+        )
+        del modele, x, connues, ventes
+        gc.collect()
+    return estime, entrainements
 
 
 def bootstrap_apparie(
@@ -121,7 +156,8 @@ def main() -> None:
         "essais": ESSAIS,
         "duree_max_s": DUREE_MAX_S,
         "echantillon": ECHANTILLON_REGLAGE,
-        "calendrier": [str(DEBUT_APPRENTISSAGE), str(DEBUT_TEST)],
+        "calendrier": [str(DEBUT_APPRENTISSAGE), str(DEBUT_REGLAGE), str(DEBUT_TEST)],
+        "publication": [MOIS_APRES_AVRIL, MOIS_APRES_OCTOBRE],
         "variables": NUMERIQUES + CATEGORIELLES,
     }
     precedent = json.loads(RESULTATS.read_text(encoding="utf-8")) if RESULTATS.exists() else {}
@@ -151,16 +187,11 @@ def main() -> None:
             debut = time.perf_counter()
             params, arbres, essais = regler(nom, option, echantillon, regl)
             duree_reglage = time.perf_counter() - debut
-            # réentrainement sur tout l'apprentissage, catégories apprises sur l'apprentissage
-            categories = Categories().apprendre(variables(apprentissage))
-            x_a = preparer_x(nom, apprentissage, categories)
             debut = time.perf_counter()
-            modele, _ = entrainer(nom, params, x_a, cible(apprentissage, option), n_arbres=arbres)
-            duree_final = time.perf_counter() - debut
-            estime_v = prix_estime(
-                validation, predire(nom, modele, preparer_x(nom, validation, categories)), option
+            estime_v, entrainements = estimer_par_mise_a_jour(
+                nom, option, params, arbres, apprentissage, validation
             )
-            joblib.dump(modele, DOSSIER_MODELES / f"{nom}_{option}.joblib")
+            duree_final = time.perf_counter() - debut
             mesures_v = resume(prix_v, estime_v)
             ligne = {
                 "modele": nom,
@@ -170,6 +201,7 @@ def main() -> None:
                 "params": params,
                 "duree_reglage_s": round(duree_reglage),
                 "duree_entrainement_s": round(duree_final),
+                "entrainements": entrainements,
                 "validation": mesures_v,
                 "ecart_mdape_vs_reference": bootstrap_apparie(prix_v, estime_v, reference_v),
             }
@@ -183,8 +215,6 @@ def main() -> None:
                 flush=True,
             )
             RESULTATS.write_text(json.dumps(resultats, indent=2), encoding="utf-8")
-            del modele, x_a
-            gc.collect()
 
     from estimation_logement.rapport_modeles import ecrire_rapport
 

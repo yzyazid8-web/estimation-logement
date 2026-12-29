@@ -1,4 +1,4 @@
-"""Calendrier de publication de DVF : les ventes que l'on connait réellement à une date donnée."""
+"""Calendrier de publication de DVF et de l'indice des prix : ce que l'on connait réellement à une date donnée."""
 
 from datetime import date
 
@@ -22,3 +22,8 @@ def dernieres_ventes_publiees(dates: pd.Series) -> pd.Series:
     jours = pd.to_datetime(dates)
     connue = {j: pd.Timestamp(derniere_vente_publiee(j.date())) for j in jours.unique()}
     return jours.map(connue)
+
+
+def dernier_trimestre_indice(jour: date) -> pd.Period:
+    """Dernier trimestre de l'indice connu le jour donné : il ne compte que 3 mois après sa fin."""
+    return pd.Period(jour, freq="Q") - 2

@@ -258,7 +258,7 @@ def entrainer(
     y_arret: np.ndarray | None = None,
     n_arbres: int | None = None,
 ) -> tuple[Any, int | None]:
-    """Entraine un modèle, avec des données d'arret, renvoie aussi le meilleur nombre d'arbres. """
+    """Entraine un modèle, avec des données d'arret, renvoie aussi le meilleur nombre d'arbres."""
     arbres = n_arbres or ARBRES_MAX
     if nom == "lineaire":
         return modele_lineaire(params).fit(x, y), None

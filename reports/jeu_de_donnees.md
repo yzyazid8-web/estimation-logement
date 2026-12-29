@@ -15,6 +15,8 @@ Apprentissage : juillet 2022 à juin 2023, dont octobre à décembre 2022 pour l
 
 Prix médian au m2 des ventes de la meme commune et du meme type de bien, sur les 12 derniers mois déjà publiés à la date de la vente. DVF est mis à jour en avril (ventes jusqu'à fin décembre) et en octobre (ventes jusqu'à fin juin) ; une mise à jour compte à partir du mois suivant. Une estimation ne connait donc pas les ventes les plus récentes. Médiane du département quand la commune en compte moins de 10.
 
+Ce prix est ensuite ramené au dernier trimestre connu avec l'indice Notaires-INSEE (appartements ou maisons, Ile-de-France ou province), plus récent que DVF : un trimestre compte trois mois après sa fin.
+
 | Période | Ventes | Commune | Département | Aucun |
 |---|---:|---:|---:|---:|
 | apprentissage | 865 967 | 90,1 % | 9,9 % | 0,0 % |
@@ -27,10 +29,10 @@ Prix estimé = prix local récent au m2 × surface. MdAPE : erreur médiane en %
 
 | Groupe | Ventes | MdAPE | PE10 | PE20 | Biais |
 |---|---:|---:|---:|---:|---:|
-| ensemble | 371 432 | 20,6 % | 26,2 % | 48,8 % | 1,8 % |
-| appartement | 163 531 | 18,8 % | 28,7 % | 52,7 % | 1,1 % |
-| appartement, Ile-de-France | 39 802 | 15,3 % | 34,9 % | 61,1 % | 5,2 % |
-| appartement, hors Ile-de-France | 123 729 | 20,0 % | 26,7 % | 50,0 % | -0,7 % |
-| maison | 207 901 | 22,3 % | 24,3 % | 45,7 % | 2,5 % |
-| maison, Ile-de-France | 17 430 | 17,3 % | 31,1 % | 55,2 % | 5,0 % |
-| maison, hors Ile-de-France | 190 471 | 22,8 % | 23,7 % | 44,8 % | 2,2 % |
+| ensemble | 371 432 | 20,5 % | 26,4 % | 49,0 % | 2,3 % |
+| appartement | 163 531 | 18,6 % | 28,8 % | 53,0 % | 1,7 % |
+| appartement, Ile-de-France | 39 802 | 15,0 % | 35,1 % | 62,1 % | 3,2 % |
+| appartement, hors Ile-de-France | 123 729 | 20,0 % | 26,8 % | 50,0 % | 1,0 % |
+| maison | 207 901 | 22,3 % | 24,5 % | 45,8 % | 3,0 % |
+| maison, Ile-de-France | 17 430 | 17,2 % | 31,5 % | 55,8 % | 3,8 % |
+| maison, hors Ile-de-France | 190 471 | 22,8 % | 23,9 % | 44,9 % | 2,9 % |

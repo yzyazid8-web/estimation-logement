@@ -8,6 +8,8 @@ import duckdb
 import pandas as pd
 
 from estimation_logement import DOSSIER_DONNEES, RACINE
+from estimation_logement.donnees.indice import FICHIER as FICHIER_INDICE
+from estimation_logement.donnees.indice import coefficients, lire
 from estimation_logement.publication import dernieres_ventes_publiees
 from estimation_logement.voisins import prix_voisins
 
@@ -31,6 +33,7 @@ MIN_VENTES_LOCALES = 10
 # identifiant de parcelle : commune (5 caractères), préfixe (3), section (2), numéro (4)
 LONGUEUR_SECTION = 10
 VOISINS = 20  # nombre de ventes voisines
+ILE_DE_FRANCE = ("75", "77", "78", "91", "92", "93", "94", "95")
 
 JEU = DOSSIER_DONNEES / "jeu.parquet"
 JOURNAL_TEST = RACINE / "reports" / "journal_test.md"
@@ -52,11 +55,12 @@ COLONNES_COMMUNES = (
 
 
 def construire(
-    con: duckdb.DuckDBPyConnection, ventes: str = "ventes"
+    con: duckdb.DuckDBPyConnection, ventes: str = "ventes", indice: pd.DataFrame | None = None
 ) -> list[tuple[str, str, int]]:
     """Construit la table `jeu` à partir de la table ou vue `ventes` ; renvoie (étape, période, n).
 
     Les variables INSEE viennent de la table `communes` si elle existe (sinon elles restent vides).
+    `indice` actualise les prix locaux au dernier trimestre connu ; sans lui, ils restent tels quels.
     """
     tables = {
         t for (t,) in con.execute("select table_name from information_schema.tables").fetchall()
@@ -131,6 +135,15 @@ def construire(
             and se.type_local = e.type_local and se.derniere_publiee = e.derniere_publiee
         """
     )
+    # actualisation des prix locaux : ils datent de plusieurs mois, l'indice des prix est plus récent
+    coef = pd.DataFrame(
+        {"date_mutation": [], "idf": [], "type_local": [], "coefficient": []}
+    ).astype({"date_mutation": "datetime64[ns]", "idf": bool, "type_local": str})
+    if indice is not None:
+        jours_cibles = con.execute("select distinct date_mutation from etape_cibles").df()
+        coef = coefficients(indice, jours_cibles.date_mutation)
+    con.register("coefficients", coef)
+    sans_indice = "1" if indice is None else "null"
     # ventes les plus proches, sans s'arreter aux limites de la commune ou de la section
     # ordre fixe : dans un immeuble, plus de VOISINS ventes peuvent etre à la meme distance, et le choix
     # entre elles dépendrait sinon de l'ordre des lignes, donc de l'exécution
@@ -140,6 +153,7 @@ def construire(
     ).df()
     proches = prix_voisins(ventes_marche, VOISINS, FENETRE_MOIS, pd.Timestamp(DEBUT_APPRENTISSAGE))
     con.register("voisins", proches)
+    idf = ", ".join(f"'{d}'" for d in ILE_DE_FRANCE)
     con.execute(
         f"""
         create or replace table jeu as
@@ -148,16 +162,23 @@ def construire(
             type_local, surface, pieces, surface_terrain, nb_dependances, nombre_lots,
             surface_carrez,
             code_departement, latitude, longitude,
-            case when n_commune >= {MIN_VENTES_LOCALES} then m2_commune
+            k * case when n_commune >= {MIN_VENTES_LOCALES} then m2_commune
                  when n_departement >= {MIN_VENTES_LOCALES} then m2_departement end as prix_m2_local,
             case when n_commune >= {MIN_VENTES_LOCALES} then 'commune'
                  when n_departement >= {MIN_VENTES_LOCALES} then 'departement' end as source_local,
             n_commune as ventes_locales_commune,
             -- l'identifiant de la parcelle n'entre jamais dans le jeu, seulement ces agrégats
-            m2_parcelle, ventes_parcelle, m2_section, ventes_section,
-            m2_voisins, rayon_voisins,
+            k * m2_parcelle as m2_parcelle, ventes_parcelle,
+            k * m2_section as m2_section, ventes_section,
+            k * m2_voisins as m2_voisins, rayon_voisins,
             {", ".join(f"c.{x}" for x in COLONNES_COMMUNES)}
-        from etape_local
+        from (
+            select e.*, coalesce(i.coefficient, {sans_indice}) as k
+            from etape_local e
+            left join coefficients i on i.date_mutation::date = e.date_mutation
+                and i.type_local = e.type_local
+                and i.idf = (e.code_departement in ({idf}))
+        )
         left join communes c using (code_commune)
         left join voisins using (id_mutation)
         """
@@ -231,7 +252,7 @@ def main() -> None:
         f"create view ventes as select * from read_parquet('{(DOSSIER_DONNEES / 'ventes.parquet').as_posix()}')"
     )
     charger_communes(con)
-    comptes = construire(con)
+    comptes = construire(con, indice=lire(FICHIER_INDICE.read_bytes()))
     con.execute(f"copy jeu to '{JEU.as_posix()}' (format parquet)")
     seuils = con.execute("select count(*) from medianes_reference").fetchone()
     print(json.dumps({"medianes_reference": seuils[0] if seuils else 0}))

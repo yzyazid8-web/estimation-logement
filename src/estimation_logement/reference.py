@@ -6,12 +6,12 @@ import duckdb
 
 from estimation_logement import RACINE
 from estimation_logement.mesures import resume
+from estimation_logement.preparation import ILE_DE_FRANCE
 
 RAPPORT = RACINE / "reports" / "jeu_de_donnees.md"
 PERIODES = ("apprentissage", "validation", "test")
 # le tableau des étapes montre aussi l'historique (janvier 2021 à juin 2022), retiré à la dernière étape
 COLONNES_ETAPES = ("historique", *PERIODES)
-ILE_DE_FRANCE = ("75", "77", "78", "91", "92", "93", "94", "95")
 
 
 def mesurer_reference(con: duckdb.DuckDBPyConnection, periode: str = "validation") -> list[dict]:
@@ -81,6 +81,10 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "fin décembre) et en octobre (ventes jusqu'à fin juin) ; une mise à jour compte à partir du "
         "mois suivant. Une estimation ne connait donc pas les ventes les plus récentes. Médiane du département quand la commune en compte "
         "moins de 10.",
+        "",
+        "Ce prix est ensuite ramené au dernier trimestre connu avec l'indice Notaires-INSEE (appartements "
+        "ou maisons, Ile-de-France ou province), plus récent que DVF : un trimestre compte trois mois "
+        "après sa fin.",
         "",
         "| Période | Ventes | Commune | Département | Aucun |",
         "|---|---:|---:|---:|---:|",

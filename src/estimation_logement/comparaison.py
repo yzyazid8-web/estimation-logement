@@ -1,6 +1,7 @@
 """Réglage, entrainement final et comparaison des modèles sur la validation."""
 
 import gc
+import hashlib
 import json
 import time
 from typing import Any
@@ -29,7 +30,7 @@ from estimation_logement.modeles import (
     prix_estime,
     variables,
 )
-from estimation_logement.preparation import DEBUT_APPRENTISSAGE, DEBUT_REGLAGE, DEBUT_TEST
+from estimation_logement.preparation import DEBUT_APPRENTISSAGE, DEBUT_REGLAGE, DEBUT_TEST, JEU
 from estimation_logement.publication import MOIS_APRES_AVRIL, MOIS_APRES_OCTOBRE
 
 ECHANTILLON_REGLAGE = 200_000
@@ -159,6 +160,8 @@ def main() -> None:
         "calendrier": [str(DEBUT_APPRENTISSAGE), str(DEBUT_REGLAGE), str(DEBUT_TEST)],
         "publication": [MOIS_APRES_AVRIL, MOIS_APRES_OCTOBRE],
         "variables": NUMERIQUES + CATEGORIELLES,
+        # si le jeu a été reconstruit, les anciens modèles ne sont plus valables
+        "jeu": hashlib.sha256(JEU.read_bytes()).hexdigest(),
     }
     precedent = json.loads(RESULTATS.read_text(encoding="utf-8")) if RESULTATS.exists() else {}
     if precedent.get("budget") == budget:

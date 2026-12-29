@@ -108,7 +108,8 @@ def ecrire_rapport(
         ],
         "",
         "Deux cibles : le **prix** (son logarithme), ou l'**écart à la référence** (prix local récent × surface), "
-        "le niveau des prix venant alors du prix local récent.",
+        "le niveau des prix venant alors du prix local récent. Les prix locaux sont actualisés avec l'indice "
+        "Notaires-INSEE.",
         "",
         "## Résultats sur la validation",
         "",

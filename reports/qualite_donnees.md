@@ -10,7 +10,7 @@ Nombre de mutations restantes après chaque règle de nettoyage, par année de v
 | 3. sans local professionnel | 1 499 878 | 1 453 302 | 1 191 098 | 1 077 619 | 1 170 855 | 6 392 752 |
 | 4. exactement un logement | 1 044 421 | 999 948 | 792 197 | 719 275 | 812 166 | 4 368 007 |
 | 5. prix strictement positif | 1 044 421 | 999 948 | 792 197 | 719 275 | 812 166 | 4 368 007 |
-| 6. surface d'au moins 9 m² | 1 044 070 | 999 479 | 791 720 | 718 894 | 811 775 | 4 365 938 |
+| 6. surface d'au moins 9 m2 | 1 044 070 | 999 479 | 791 720 | 718 894 | 811 775 | 4 365 938 |
 | 7. au moins une pièce | 1 043 201 | 998 599 | 790 896 | 718 200 | 811 020 | 4 361 916 |
 | 8. coordonnées présentes | 1 022 607 | 983 166 | 781 471 | 713 098 | 807 506 | 4 307 848 |
 

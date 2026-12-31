@@ -1,4 +1,4 @@
-"""Référence métier : prix local récent au m² multiplié par la surface."""
+"""Référence métier : prix local récent au m2 multiplié par la surface."""
 
 from collections import defaultdict
 
@@ -6,12 +6,12 @@ import duckdb
 
 from estimation_logement import RACINE
 from estimation_logement.mesures import resume
+from estimation_logement.preparation import ILE_DE_FRANCE
 
 RAPPORT = RACINE / "reports" / "jeu_de_donnees.md"
 PERIODES = ("apprentissage", "validation", "test")
-# le tableau des étapes montre aussi l'historique (janvier à mars 2021), retiré à la dernière étape
+# le tableau des étapes montre aussi l'historique (janvier 2021 à juin 2022), retiré à la dernière étape
 COLONNES_ETAPES = ("historique", *PERIODES)
-ILE_DE_FRANCE = ("75", "77", "78", "91", "92", "93", "94", "95")
 
 
 def mesurer_reference(con: duckdb.DuckDBPyConnection, periode: str = "validation") -> list[dict]:
@@ -60,9 +60,10 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Ventes par période",
         "",
-        "Apprentissage : avril 2021 à juin 2022. Validation : second semestre 2022. "
-        "Test verrouillé : 2023 à 2025. Janvier à mars 2021 servent seulement d'historique au prix "
-        "local récent.",
+        "Apprentissage : juillet 2022 à juin 2023, dont octobre à décembre 2022 pour le réglage des "
+        "hyperparamètres. Validation : second semestre 2023, pour choisir le modèle. Test verrouillé : "
+        "2024 et 2025. Janvier 2021 à juin 2022 servent seulement d'historique : les 12 derniers "
+        "mois publiés au début de l'apprentissage sont ceux de 2021.",
         "",
         "| Étape | " + " | ".join(COLONNES_ETAPES) + " |",
         "|---|" + "---:|" * len(COLONNES_ETAPES),
@@ -75,9 +76,15 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Prix local récent",
         "",
-        "Prix médian au m2 des ventes de la même commune et du même type de bien, sur les 12 mois "
-        "précédant la vente (ventes strictement antérieures), ou du département quand la commune en "
-        "compte moins de 10.",
+        "Prix médian au m2 des ventes de la meme commune et du meme type de bien, sur les 12 "
+        "derniers mois déjà publiés à la date de la vente. DVF est mis à jour en avril (ventes jusqu'à "
+        "fin décembre) et en octobre (ventes jusqu'à fin juin) ; une mise à jour compte à partir du "
+        "mois suivant. Une estimation ne connait donc pas les ventes les plus récentes. Médiane du département quand la commune en compte "
+        "moins de 10.",
+        "",
+        "Ce prix est ensuite ramené au dernier trimestre connu avec l'indice Notaires-INSEE (appartements "
+        "ou maisons, Ile-de-France ou province), plus récent que DVF : un trimestre compte trois mois "
+        "après sa fin.",
         "",
         "| Période | Ventes | Commune | Département | Aucun |",
         "|---|---:|---:|---:|---:|",
@@ -88,7 +95,7 @@ def ecrire_rapport(con: duckdb.DuckDBPyConnection, comptes: list[tuple[str, str,
         "",
         "## Référence métier sur la validation",
         "",
-        "Prix estimé = prix local récent au m² × surface. MdAPE : erreur médiane en % ; PE10 et "
+        "Prix estimé = prix local récent au m2 × surface. MdAPE : erreur médiane en % ; PE10 et "
         "PE20 : part des estimations à moins de 10 % et 20 % du prix ; biais : erreur relative "
         "médiane (positive quand on surestime).",
         "",

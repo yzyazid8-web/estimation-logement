@@ -15,10 +15,10 @@ rise in interest rates, and evaluated on 2023, 2024 and 2025.
 transactions. Each cleaning rule and its effect per year are listed in the
 [data quality report](reports/qualite_donnees.md).
 
-![Median price per m² by quarter](reports/figures/prix_m2_trimestre.png)
+![Median price per m2 by quarter](reports/figures/prix_m2_trimestre.png)
 
 The market did turn after the 2022 rate rise, but moderately and unevenly: from the peak of Q3 2022
-to Q4 2024, the median price per m² fell by about 12 % in Île-de-France, 8 % for houses elsewhere,
+to Q4 2024, the median price per m2 fell by about 12 % in Ile-de-France, 8 % for houses elsewhere,
 and 5 % for flats elsewhere, which recovered in 2025.
 
 Two notebooks document the data work, in order:
@@ -31,7 +31,7 @@ Models learn from April 2021 to June 2022, are tuned on the second half of 2022,
 once, at the end, on 2023 to 2025. The test set is locked in the code: opening it requires an
 explicit reason, and every opening is logged.
 
-The baseline is what an agent would do without Machine Learning: the median price per m² of the
+The baseline is what an agent would do without Machine Learning: the median price per m2 of the
 same type of home sold in the same town over the previous 12 months, times the surface. On
 validation, its median error is **19.9 %**, and half of its estimates fall within 20 % of the actual
 price. Every model has to beat it. Details in the [dataset report](reports/jeu_de_donnees.md).

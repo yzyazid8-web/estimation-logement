@@ -7,8 +7,9 @@ The model learns from public property sales ([DVF](https://www.data.gouv.fr/data
 and is evaluated as it would run in production: it only sees sales that were already published on
 the day of the estimate, and it is tested on later periods, after the 2022 rise in interest rates.
 
-> **Status:** the model and the price range are fixed on the validation period (second half of
-> 2023). The one-time evaluation on the locked test set (2024-2025) comes next.
+> **Status:** gradient boosting models and the price range are set on the validation period
+> (second half of 2023). TabICLv2, a tabular foundation model, is the last candidate to measure
+> before the one-time evaluation on the locked test set (2024-2025).
 
 ## Results on validation
 
